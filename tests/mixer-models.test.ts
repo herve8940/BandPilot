@@ -11,7 +11,7 @@ import {AIR_PARAMETER_ADDRESSES} from '../src/parameters.js';
 import {parseIdentity,discoverXR18} from '../src/discovery.js';
 import {encodeOsc,decodeOsc,oscFloat} from '../src/osc.js';
 test('model identities preserve Midas, hardware revision and X32 variants',()=>{
- for(const raw of ['XR12','MR12','XR18V2','MR18V2','X32','X32RACK','X32 Compact']){
+ for(const raw of ['XR12','MR12','XR16','XR16V2','XR18V2','MR18V2','X32','X32RACK','X32 Compact']){
   const model=identifyMixer(raw)!;assert.ok(model);const found=parseIdentity(encodeOsc('/info',['V','Ma table',raw,'4.13']),'127.0.0.1',model.port)!;
   assert.equal(found.model,model.id);assert.equal(found.profile.brand,model.brand);assert.equal(found.firmware,'4.13');
  }
@@ -32,6 +32,26 @@ test('model guards reject channels and functions absent from the detected protoc
   assert.throws(()=>small.liveSet('/rtn/1/mix/fader',.4),/indisponible/);await assert.rejects(()=>small.readFx(1),/adaptateur/);await assert.rejects(()=>small.applyNative([]),/incompatible/);
   await small.reconnect({mode:'simulation',host:'127.0.0.1',port:10024,enableWrites:false,model:'XR12'});assert.equal(small.listChannels().length,12);
  }finally{small.close();legacy.close();}
+});
+test('XR16 keeps six mix buses, with four Aux sockets, eight mic preamps and stereo USB',async()=>{
+ const xr=new XR18({mode:'simulation',host:'127.0.0.1',port:10024,enableWrites:false,model:'XR16'});
+ try{
+  const p=xr.model();
+  assert.deepEqual([p.channels,p.micPreamps,p.buses,p.monitorOutputs,p.fxSlots,p.usbRecorder,p.usbChannels],[16,8,6,4,4,'stereo',0]);
+  assert.equal(xr.listChannels().length,16);
+  for(const a of ['/headamp/08/phantom','/ch/16/eq/1/g','/bus/6/mix/fader','/ch/16/mix/06/level','/routing/aux/04/src','/rtn/aux/mix/fader','/fx/4/type'])assert.ok(xr.supports(a),a);
+  for(const a of ['/headamp/09/gain','/ch/17/mix/fader','/routing/aux/05/src','/routing/p16/01/src','/routing/usb/01/src','/ch/16/preamp/rtnsw','/ch/16/preamp/rtntrim','/ch/16/config/rtnsrc'])await assert.rejects(xr.readParameter(a),/indisponible/);
+  assert.equal(await xr.readParameter('/routing/main/01/src'),0);
+  assert.equal(await xr.readParameter('/routing/main/02/src'),1);
+  for(let n=1;n<=4;n++)assert.equal(await xr.readParameter('/routing/aux/0'+n+'/src'),25+n);
+  await xr.writeParameter('/routing/main/02/src',0);
+  assert.equal(await xr.readParameter('/routing/main/01/src'),0);
+  xr.liveSet('/ch/16/eq/1/g',.6);assert.equal(await xr.readParameter('/ch/16/eq/1/g'),.6);
+  await xr.writeParameter('/routing/aux/04/src',31); // Internal bus 6 can feed physical Aux 4.
+  await assert.rejects(xr.applyParameters({'/routing/aux/04/src':30,'/routing/main/01/src':2}),/USB/);
+  assert.equal(await xr.readParameter('/routing/aux/04/src'),31);
+  await assert.rejects(xr.applyNative([]),/incompatible/);
+ }finally{xr.close();}
 });
 test('X32 adapter maps stereo main and padded buses without changing X-Air addresses',()=>{
  for(const address of ['/lr/mix/fader','/bus/1/mix/on','/bus/16/eq/1/g','/ch/32/mix/lr']){

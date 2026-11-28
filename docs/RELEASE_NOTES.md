@@ -2,38 +2,38 @@
 
 ## Français
 
-Les 61 effets X-Air et M-Air ont chacun leur façade et leurs commandes dans le rack. Dans la Balance, tu peux régler un effet avant de confirmer l’essai. Dans la Console, tu peux saisir le centre d’un point d’EQ et le déplacer pour régler sa fréquence et son gain.
+BandPilot reconnaît désormais la Behringer XR16 sur ordinateur et Android. Dans Console → Routage, Main L/R alimente la façade, Casque permet l’écoute et Aux 1 à 4 desservent les retours musiciens. Les six bus internes restent disponibles pour le mixage.
 
-Les cartes de retour reprennent le nom du bus sur la console, puis celui du profil si le bus est sans nom. « Partager ce retour » se trouve dans la carte sélectionnée. Les modes Simple et Expert sont plus faciles à distinguer. En allemand, la façade s’appelle **FOH**.
+La XR16 dispose de 16 entrées, dont huit préamplis micro, et enregistre en stéréo sur clé USB. La détection et le contrôle ont été testés avec une XR16 simulée sur Mac et Android. La validation sur console physique reste à faire.
 
 <a id="release-en"></a>
 
 ## English
 
-Each of the 61 X-Air and M-Air effects has its own rack face and controls. In Soundcheck, you can adjust an effect before confirming the trial. In the console, drag the centre of an EQ point to change its frequency and gain.
+BandPilot now recognizes the Behringer XR16 on desktop and Android. In Console → Routing, Main L/R feeds front of house, Phones feeds the headphones, and Aux 1–4 feed the musicians’ monitors. All six internal mix buses are available.
 
-Monitor cards use the bus name from the mixer, falling back to the profile name when the bus is unnamed. “Share this monitor mix” is in the selected card. Simple and Expert modes are easier to tell apart. The German console now labels the front-of-house mix **FOH**.
+The XR16 has 16 inputs, eight mic preamps, and a stereo recorder for USB flash drives. Discovery and control were tested with a simulated XR16 on Mac and Android. Physical XR16 testing is still pending.
 
 <a id="release-de"></a>
 
 ## Deutsch
 
-Alle 61 Effekte für X-Air und M-Air haben im Rack eine eigene Frontplatte mit Bedienelementen. Im Soundcheck kannst du den Effekt einstellen, bevor du den Test bestätigst. In der Konsole kannst du einen EQ-Punkt in der Mitte greifen und ziehen, um Frequenz und Verstärkung einzustellen.
+BandPilot erkennt das Behringer XR16 jetzt am Computer und unter Android. Im Routing führt Main L/R zur FOH-Anlage, der Kopfhörerausgang dient zum Abhören und Aux 1 bis 4 speisen die Monitore der Musiker. Alle sechs internen Mixbusse stehen zur Verfügung.
 
-Jede Monitorkarte zeigt den Busnamen des Mischpults. Bei einem unbenannten Bus erscheint der Name aus dem Profil. Der ausgewählte Monitormix lässt sich direkt in seiner Karte teilen. Die Modi „Einfach“ und „Experte“ sind deutlicher zu unterscheiden. Der Hauptmix heißt in der deutschen Konsole jetzt **FOH**.
+Das XR16 hat 16 Eingänge, acht Mikrofonvorverstärker und einen Stereorecorder für USB-Sticks. Erkennung und Steuerung wurden mit einem simulierten XR16 auf Mac und Android getestet. Der Test an einem physischen XR16 steht noch aus.
 
 <a id="release-es"></a>
 
 ## Español
 
-Cada uno de los 61 efectos de X-Air y M-Air tiene su propio panel y sus controles en el rack. En la prueba de sonido puedes ajustar el efecto antes de confirmar la prueba. En la consola puedes arrastrar un punto del ecualizador desde el centro para ajustar su frecuencia y ganancia.
+BandPilot ya reconoce la Behringer XR16 en ordenador y Android. En el enrutamiento de la consola, Main L/R alimenta el sistema de sala, la salida de auriculares permite la escucha y Aux 1–4 alimentan los monitores de los músicos. Los seis buses internos están disponibles para la mezcla.
 
-Las tarjetas de monitor muestran el nombre del bus de la consola. Si el bus no tiene nombre, se usa el del perfil. El botón para compartir la mezcla está en la tarjeta seleccionada. Los modos Simple y Experto se distinguen mejor. La consola en alemán identifica la mezcla principal como **FOH**.
+La XR16 tiene 16 entradas, ocho previos de micrófono y una grabadora estéreo para memorias USB. La detección y el control se probaron con una XR16 simulada en Mac y Android. Queda pendiente la prueba con una consola física.
 
 <a id="release-it"></a>
 
 ## Italiano
 
-Ognuno dei 61 effetti X-Air e M-Air ha un pannello frontale con i propri controlli nel rack. Nel soundcheck puoi regolare l’effetto prima di confermare la prova. Nella console puoi trascinare un punto dell’equalizzatore dal centro per regolare frequenza e guadagno.
+BandPilot ora riconosce la Behringer XR16 su computer e Android. Nel routing della console, Main L/R alimenta l’impianto di sala, l’uscita cuffie serve per l’ascolto e le uscite Aux 1–4 alimentano i monitor dei musicisti. Tutti e sei i bus interni sono disponibili per il mix.
 
-Le schede dei monitor mostrano il nome del bus sul mixer. Se il bus non ha un nome, viene usato quello del profilo. Il pulsante per condividere il mix si trova nella scheda selezionata. Le modalità Semplice ed Esperto sono più facili da distinguere. Nella console in tedesco, il mix principale si chiama **FOH**.
+La XR16 offre 16 ingressi, otto preamplificatori microfonici e un registratore stereo su chiavetta USB. Il rilevamento e il controllo sono stati provati con una XR16 simulata su Mac e Android. Resta da eseguire la prova su una console fisica.

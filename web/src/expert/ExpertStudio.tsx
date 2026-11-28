@@ -355,6 +355,7 @@ function EqOverview({ strip, values, open }: { strip: Strip; values: Values; ope
 }
 // ---------------- Routing ----------------
 function RoutingPage(props: ViewProps) {
+  const {model} = useAirStrips();
   const { values, canWrite, confirmed } = props;
   const usb = useMemo(() => Array.from({ length: 16 }, (_, i) => num(values, `/ch/${pad(i + 1)}/preamp/rtnsw`) === 1).filter(Boolean).length, [values]);
   const virtual = (on: boolean) => {
@@ -363,12 +364,12 @@ function RoutingPage(props: ViewProps) {
   };
   return <div className="xs2-split">
     <div className="main"><div className="xm xs2-legacy"><RoutingView {...props} /></div></div>
-    <div className="side">
+    {model.usbRecorder === "interface" && <div className="side">
       <div className="xs2-card" style={{ background: "#0F1E1E", borderColor: "#1D4A4A" }}>
         <h3>{tx("Balance virtuelle ")}{usb ? <span className="xs2-badge" style={{ background: "#3EE0E0" }}>{tx(usb)}{tx(" USB")}</span> : null}</h3>
         <div style={{ color: "#B9E6E6", marginBottom: 10 }}>{tx("Chaque canal écoute la piste USB enregistrée (REAPER) au lieu du micro : on rejoue la répète et on peaufine le son sans les musiciens.")}</div>
         {usb ? <button type="button" className="xs2-btn" disabled={!canWrite} onClick={() => virtual(false)}>{tx("Revenir aux micros…")}</button> : <button type="button" className="xs2-btn primary" disabled={!canWrite} onClick={() => virtual(true)}>{tx("Passer les 16 canaux sur USB…")}</button>}
       </div>
-    </div>
+    </div>}
   </div>;
 }

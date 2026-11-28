@@ -145,6 +145,19 @@ test('stereo phone explicitly owns one linked pair: pan, paired levels, recall a
   assert.equal((await fetch(`${base}/${saved.id}/recall`,{method:'POST'})).status,400);
  }finally{ws?.terminate();await ears.stop();ears.close();xr.close();}
 });
+test('XR16 can share Aux 4 or a linked 3/4 pair and preserves the other musicians',async()=>{
+ const xr=new XR18({mode:'simulation',model:'XR16',host:'127.0.0.1',port:10024,enableWrites:false});
+ const ears=new EarsShare(':memory:',xr,()=>undefined,()=>null,()=>{});
+ try{
+  const wedge=ears.create('Voix',1),unknown=ears.create('Clavier',2);
+  assert.equal(ears.create('Solo',4).bus,4);
+  assert.throws(()=>ears.create('Hors limites',5),/1 à 4/);
+  await assert.rejects(ears.createStereo('In-ears',5),/indisponible/);
+  await xr.writeParameter('/config/buslink/3-4',1);
+  assert.equal((await ears.createStereo('In-ears',3)).stereo,true);
+  assert.ok(ears.list().some(s=>s.id===wedge.id));assert.ok(ears.list().some(s=>s.id===unknown.id));
+ }finally{ears.close();xr.close();}
+});
 test('stereo access never extends a mono link and rejects missing output pairs',async()=>{
  assert.equal(earAddressKind(1,'/ch/01/mix/01/pan'),null);assert.equal(earAddressKind(1,'/ch/01/mix/01/pan',true),'pan');assert.equal(earAddressKind(1,'/ch/01/mix/02/pan',true),null);
  assert.equal(earSafeValue('pan',1,.5),1);assert.throws(()=>earSafeValue('pan',1.1,.5));

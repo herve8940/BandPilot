@@ -29,13 +29,40 @@ public class AutonomousTest {
   if(body!=null){c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");c.getOutputStream().write(body.toString().getBytes(StandardCharsets.UTF_8));}
   int code=c.getResponseCode();InputStream in=code<400?c.getInputStream():c.getErrorStream();ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] buffer=new byte[4096];int n;while((n=in.read(buffer))!=-1)bytes.write(buffer,0,n);String text=bytes.toString("UTF-8");c.disconnect();assertTrue(endpoint+": "+text,code<400);return new JSONObject(text);
  }
- @Test public void offlineAppAndDirectUdp()throws Exception{
+ private void startApp()throws Exception{
   // The first-launch permission dialog must not obscure the UI under test.
   if(android.os.Build.VERSION.SDK_INT>=33)InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(InstrumentationRegistry.getInstrumentation().getTargetContext().getPackageName(),android.Manifest.permission.POST_NOTIFICATIONS);
   Intent launch=new Intent(InstrumentationRegistry.getInstrumentation().getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
   activity=InstrumentationRegistry.getInstrumentation().startActivitySync(launch);
   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->web=find(activity.getWindow().getDecorView()));
   waitFor("!!document.querySelector('.studio')");
+ }
+ @Test public void xr16DirectUdp()throws Exception{
+  startApp();
+  js("document.querySelector('button[title=\"Réglages\"]').click()");
+  waitFor("!!document.querySelector('#bp-connection select option[value=XR16]')");
+  try(Mixer mixer=new Mixer("XR16")){
+   JSONObject config=new JSONObject().put("mode","real").put("host","127.0.0.1").put("port",10024).put("enableWrites",true);
+   JSONObject status=api("/api/connection",config).getJSONObject("status");
+   assertTrue(status.getBoolean("connected"));
+   JSONObject profile=status.getJSONObject("profile");
+   assertEquals("XR16",profile.getString("id"));assertEquals(16,profile.getInt("channels"));
+   assertEquals(8,profile.getInt("micPreamps"));assertEquals(6,profile.getInt("buses"));
+   assertEquals(4,profile.getInt("monitorOutputs"));assertEquals("stereo",profile.getString("usbRecorder"));
+   assertEquals(0,profile.getInt("usbChannels"));
+   for(String output:new String[]{"/routing/main/01/src","/routing/main/02/src","/routing/aux/04/src"})
+    assertEquals(1,api("/api/console/parameters?prefix="+output,null).getJSONArray("parameters").length());
+   assertEquals(0,api("/api/console/parameters?prefix=/routing/aux/05/",null).getJSONArray("parameters").length());
+   assertEquals(0,api("/api/console/parameters?prefix=/headamp/09/",null).getJSONArray("parameters").length());
+   JSONObject preview=api("/api/console/preview",new JSONObject().put("values",new JSONObject().put("/ch/16/eq/1/g",3)));
+   api("/api/console/apply",new JSONObject().put("token",preview.getString("token")).put("confirm",true));
+   assertTrue(((Number)mixer.values.get("/ch/16/eq/1/g")).doubleValue()>.5);
+  }finally{
+   api("/api/connection",new JSONObject().put("mode","simulation").put("model","XR16"));
+  }
+ }
+ @Test public void offlineAppAndDirectUdp()throws Exception{
+  startApp();
   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{assertTrue("Keep the test emulator unlocked and the app in front",activity.hasWindowFocus());web.requestFocus();});
   js("document.querySelector('button[title=\"Réglages\"]').click()");
   waitFor("!!document.querySelector('#bp-connection')");
@@ -150,9 +177,10 @@ public class AutonomousTest {
  // Actual UDP sockets inside Android. No PC or physical mixer participates.
  static final class Mixer implements AutoCloseable{
   final DatagramSocket socket;final Thread worker;volatile boolean running=true;volatile int writes;final Map<String,Object> values=new ConcurrentHashMap<>();
-  Mixer()throws Exception{socket=new DatagramSocket(10024,InetAddress.getByName("127.0.0.1"));worker=new Thread(()->{while(running)try{byte[] data=new byte[8192];DatagramPacket packet=new DatagramPacket(data,data.length);socket.receive(packet);ByteBuffer b=ByteBuffer.wrap(data,0,packet.getLength()).order(ByteOrder.BIG_ENDIAN);String address=string(b),tags=string(b);Object value=null;if(tags.length()>1){char t=tags.charAt(1);if(t=='s')value=string(b);else if(t=='f')value=b.getFloat();else if(t=='i')value=b.getInt();}
+  Mixer()throws Exception{this("XR18");}
+  Mixer(String model)throws Exception{socket=new DatagramSocket(10024,InetAddress.getByName("127.0.0.1"));worker=new Thread(()->{while(running)try{byte[] data=new byte[8192];DatagramPacket packet=new DatagramPacket(data,data.length);socket.receive(packet);ByteBuffer b=ByteBuffer.wrap(data,0,packet.getLength()).order(ByteOrder.BIG_ENDIAN);String address=string(b),tags=string(b);Object value=null;if(tags.length()>1){char t=tags.charAt(1);if(t=='s')value=string(b);else if(t=='f')value=b.getFloat();else if(t=='i')value=b.getInt();}
    byte[] reply;
-   if(address.equals("/info")||address.equals("/xinfo"))reply=message(address,"127.0.0.1","Android fixture","XR18","1.18");
+   if(address.equals("/info")||address.equals("/xinfo"))reply=message(address,"127.0.0.1","Android fixture",model,"1.18");
    else if(address.equals("/xremote")||address.startsWith("/subscribe"))continue;
    else{if(value!=null){values.put(address,value);writes++;}Object current=values.getOrDefault(address,address.endsWith("/config/name")?"":0f);reply=message(address,current);}
    socket.send(new DatagramPacket(reply,reply.length,packet.getAddress(),packet.getPort()));

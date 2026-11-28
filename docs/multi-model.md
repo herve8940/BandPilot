@@ -1,6 +1,6 @@
 # BandPilot — état de l’adaptation multi-modèle
 
-BandPilot 3.0.0 adapte ses commandes au modèle détecté. Le tableau précise les capacités de chaque famille et les essais réalisés. **La prise en charge X32 reste partielle et expérimentale.**
+BandPilot 3.0.4 adapte ses commandes au modèle détecté. Le tableau précise les capacités de chaque famille et les essais réalisés. **La prise en charge X32 reste partielle et expérimentale.**
 
 ## État par famille
 
@@ -9,9 +9,10 @@ BandPilot 3.0.0 adapte ses commandes au modèle détecté. Le tableau précise l
 | Behringer XR18 / X18 | 16 tranches mono + auxiliaire stéréo, 16 préamplis, 6 sorties Aux, interface USB 18×18 | Fonctionnement existant conservé. XR18V2 reconnue sur le réseau réel, firmware 1.23 ; aucune écriture audio pendant cette adaptation. |
 | Midas MR18 | Même famille de protocole, identité Midas conservée | Identités et profils testés par simulateurs ; validation matérielle à faire. |
 | Behringer XR12 / Midas MR12 | 12 entrées physiques affichées, 4 préamplis micro, 2 sorties Aux physiques ; enregistreur stéréo sur clé, pas d’interface USB multipiste PC | Profils, limites et garde-fous ajoutés. MR12 inspectée en simulation. Vérification sur appareil réel indispensable, notamment gains des entrées ligne, routage et banques de mesures. |
+| Behringer XR16 | 16 entrées, 8 préamplis micro, 6 bus internes, Main L/R, casque stéréo, 4 sorties Aux physiques, 4 FX et USB stéréo sur clé | Profil partagé sur ordinateur et Android. Détection OSC et contrôle testés avec une console simulée. Essai sur XR16 physique à réaliser. |
 | Behringer X32, Rack, Compact, Producer, Core | 32 canaux, 16 bus, 8 DCA, 6 matrices, Main stéréo et mono ; port OSC 10023 | **Adaptateur partiel en validation.** Mélangeur de base, EQ, commandes principales de dynamique et envois des canaux aux 16 bus. Protocoles testés sur faux équipement local. |
 
-Les six bus internes de la petite famille X-Air ne signifient pas six prises de retour : XR12/MR12 disposent de deux sorties Aux physiques. Les retours guidés et QR sont bornés à ces sorties. La rangée Aux de l’interface est distincte des douze entrées physiques.
+Les six bus internes de la petite famille X-Air ne signifient pas six prises de retour : XR12/MR12 disposent de deux sorties Aux physiques et XR16 en possède quatre. Les retours guidés et QR sont bornés à ces sorties. La rangée Aux de l’interface est distincte des douze entrées physiques.
 
 ## X32 : fonctions encore à adapter
 
@@ -56,6 +57,7 @@ Seule une XR18 est disponible chez l’utilisateur. Aucune validation matériell
 
 ## Références
 
+- [Behringer XR16](https://www.behringer.com/en/products/0605-AAC) décrit les entrées, les préamplis, les bus, les sorties et l’enregistreur stéréo.
 - [Behringer XR12](https://www.behringer.com/en/products/0605-AAB) : équipement physique et enregistreur USB stéréo.
 - [Midas MR12](https://www.midasconsoles.com/en/products/0605-AAE) : préamplis, bus internes et fonctions.
 - [Manuel fabricant MR18/MR12](https://mediadl.musictribe.com/media/PLM/data/docs/M-Air/M_MI_0605-AAF_MR18-MR12_EN.pdf) : distinction interface USB multipiste / enregistreur stéréo.

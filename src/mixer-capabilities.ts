@@ -8,7 +8,13 @@ export function supportsMixerAddress(p:MixerProfile,a:string):boolean {
  if(dca&&(Number(dca[1])<1||Number(dca[1])>p.dca))return false;
  if(p.family==='xair'){
   if(head&&Number(head[1])>p.micPreamps)return false;
-  if(!p.usbChannels&&(a.startsWith('/routing/usb/')||a.includes('/preamp/rtnsw')))return false;
+  const aux=/^\/routing\/aux\/(\d+)\//.exec(a);
+  if(aux&&Number(aux[1])>p.monitorOutputs)return false;
+  if(p.usbRecorder==='stereo'){
+   if(/^\/routing\/(usb|p16)\//.test(a))return false;
+   if(a.endsWith('/preamp/rtnsw')||a.endsWith('/config/rtnsrc'))return false;
+   if(ch&&ch[2]==='preamp/rtntrim')return false;
+  }
   return AIR_PARAMETER_ADDRESSES.has(a)||/^\/-stat\/solosw\/(0[1-9]|1[0-6])$/.test(a)||/^\/-stat\/rta\/(source|pos)$/.test(a)||/^\/fx\/[1-4]\/par$/.test(a)||a.startsWith('/-prefs/');
  }
  if(head||a.startsWith('/routing/')||a.startsWith('/config/')||a.startsWith('/fx/')||a.startsWith('/rtn/')||a.startsWith('/fxsend/')||a.startsWith('/-stat/'))return false;

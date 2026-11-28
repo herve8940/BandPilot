@@ -529,6 +529,7 @@ const handler: http.RequestListener = async (req, res) => {
     const monitorProfiles=/^\/api\/monitor\/([1-6])\/profiles(?:\/([a-f0-9-]+)\/(apply))?$/.exec(path);
   if(monitorProfiles){
     try{const bus=Number(monitorProfiles[1]);
+      if(bus>xr18.model().monitorOutputs)throw Error('Sortie de retour absente sur '+xr18.model().label);
       if(req.method==='GET'&&!monitorProfiles[2]){res.end(JSON.stringify(database.listEarProfiles().filter(p=>p.bus===bus)));return;}
       if(req.method==='POST'){
         const data=await body(req);

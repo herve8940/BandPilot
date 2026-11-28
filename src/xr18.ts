@@ -68,6 +68,11 @@ export class XR18 extends EventEmitter {
       if(address==='/lr/mix/fader')return this.main.fader;if(address==='/lr/mix/on')return this.main.on?1:0;
       if(this.parameterValues.has(address))return this.parameterValues.get(address)!.value;
       const source=/^\/ch\/(\d{2})\/config\/(?:insrc|rtnsrc)$/.exec(address);if(source)return Number(source[1])-1;
+      if(this.profile.id==='XR16'){
+        const aux=/^\/routing\/aux\/(\d{2})\/src$/.exec(address);
+        if(aux)return 26+Number(aux[1])-1;
+        if(address==='/routing/main/02/src')return 1; // Monitor/Solo feeds the phones in the simulation.
+      }
       const usb=/^\/routing\/usb\/(\d{2})\/src$/.exec(address);if(usb)return Number(usb[1])-1;
       return defaultWire(p);
     }
@@ -85,8 +90,21 @@ export class XR18 extends EventEmitter {
     }
     return this.parameterState();
   }
+  private validateWrite(address:string,value:Value){
+    this.supported(address);
+    const checked=validateWire(address,value);
+    if(this.profile.family==='xair'&&typeof checked==='number'){
+      if(address.endsWith('/config/insrc')&&checked>=this.profile.channels&&checked!==16)throw Error('Entrée physique absente sur '+this.profile.label);
+      if(this.profile.usbRecorder==='stereo'&&address.endsWith('/src')){
+        const usbMain=address.startsWith('/routing/main/')&&checked>=2;
+        const usbAux=address.startsWith('/routing/aux/')&&checked>=38;
+        if(usbMain||usbAux)throw Error('Source USB multipiste indisponible sur '+this.profile.label);
+      }
+    }
+    return checked;
+  }
   async writeParameter(address:string,value:Value,allowPhantom=false){
-    this.supported(address);if(this.profile.channels===12&&address.endsWith('/config/insrc')&&typeof value==='number'&&value>=12&&value!==16)throw Error('Entrée physique absente sur '+this.profile.label);const checked=validateWire(address,value),p=descriptor(address);this.guardMain(address,checked);
+    const checked=this.validateWrite(address,value),p=descriptor(address);this.guardMain(address,checked);
     if(address.endsWith('/phantom')&&!allowPhantom)throw Error('Confirmation 48 V requise');
     if(this.mode==='simulation'){
       const fxType=/^\/fx\/([1-4])\/type$/.exec(address);if(fxType&&this.fxValues.get(Number(fxType[1]))?.algorithm!==checked)this.fxValues.set(Number(fxType[1]),{slot:Number(fxType[1]),algorithm:checked as number,parameters:this.mode==='simulation'?defaultFxParameters(checked as number):[]});
@@ -127,7 +145,7 @@ export class XR18 extends EventEmitter {
   async applyParameters(values:Record<string,Value>,allowPhantom=false,tolerant=false,assertActive:()=>void=()=>{}){
     // Rehearsal: a scene recall or a bulk change never reopens the Main; everything else is applied.
     if(this.rehearsal&&'/lr/mix/on' in values&&Number(values['/lr/mix/on'])!==0){values={...values};delete values['/lr/mix/on'];this.emit('warning','Mode Répétition : Main laissé coupé');}
-    for(const [a,v] of Object.entries(values)){validateWire(a,v);if(a.endsWith('/phantom')&&!allowPhantom)throw Error('Confirmation 48 V requise');}
+    for(const [a,v] of Object.entries(values)){this.validateWrite(a,v);if(a.endsWith('/phantom')&&!allowPhantom)throw Error('Confirmation 48 V requise');}
     const generation=this.generation,operation=this.operationEpoch;
     const check=()=>{assertActive();if(generation!==this.generation||operation!==this.operationEpoch)throw Error('Opération interrompue');};
     const failed:string[]=[];
@@ -173,7 +191,7 @@ export class XR18 extends EventEmitter {
     this.supported(address);
     if(this.mode!=='real'||!this.writes||!this.isLive())throw Error('Real XR18 connection and write opt-in required');
     if(!this.advancedAddresses.has(address)||address.startsWith('/fx/'))throw Error('OSC parameter not allowlisted');
-    validateWire(address,value);const p=descriptor(address);this.send(address,[p.type==='f'?oscFloat(value):value]);
+    this.validateWrite(address,value);const p=descriptor(address);this.send(address,[p.type==='f'?oscFloat(value):value]);
   }
   private pendingLocal=new Map<string,number>();
   private readbackTimers=new Map<string,NodeJS.Timeout>();
@@ -186,7 +204,7 @@ export class XR18 extends EventEmitter {
     if(!liveAllowed(address))throw Error('Paramètre non autorisé en contrôle direct : '+address);
     this.supported(address);
     this.guardMain(address,value);
-    const checked:Value=SOLO.test(address)?(value===1||value===0?value:(()=>{throw Error('Solo 0 ou 1');})()):validateWire(address,value);
+    const checked:Value=SOLO.test(address)?(value===1||value===0?value:(()=>{throw Error('Solo 0 ou 1');})()):this.validateWrite(address,value);
     if(this.mode==='simulation'){this.applyLocal(address,checked);return checked;}
     if(!this.writes||!this.isLive())throw Error(`Écritures désactivées ou ${this.profile.label} déconnectée`);
     const p=PARAMETERS[address];

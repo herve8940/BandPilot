@@ -95,7 +95,7 @@ export class EarsShare {
  list(){return [...this.shares.values()].sort((a,b)=>a.bus-b.bus||a.name.localeCompare(b.name));}
  create(name:unknown,bus:unknown,stereo=false){
   if(typeof name!=='string'||!name.trim()||name.trim().length>40)throw Error('Nom du musicien : 1 à 40 caractères');
-  if(typeof bus!=='number'||!Number.isInteger(bus)||bus<1||bus>this.xr.model().monitorOutputs)throw Error('Bus 1 à 6');
+  if(typeof bus!=='number'||!Number.isInteger(bus)||bus<1||bus>this.xr.model().monitorOutputs)throw Error('Bus 1 à '+this.xr.model().monitorOutputs);
   if(stereo&&(!validStereoBus(bus,this.xr.model().monitorOutputs)||this.xr.parameterState()[busLinkAddress(bus)]?.value!==1))throw Error('Lie d’abord la paire de bus dans la console, puis crée le retour stéréo.');
   const share=this.insertShare(name.trim(),bus,stereo);
   this.reload();diagnostic('ears.share_created',{bus});return share;

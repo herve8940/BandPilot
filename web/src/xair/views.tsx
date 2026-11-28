@@ -178,7 +178,7 @@ export function InputView({ strip, values, set, canWrite, confirmed }: ViewProps
           <Toggle tone="green" disabled={!canWrite||!model.usbChannels} on={usb} onClick={() => set(`${p}/preamp/rtnsw`, 1)} title={tx("Piste venant de l’ordinateur")}>{tx("USB")}</Toggle></div>
         <Select label={tx("Entrée analogique")} disabled={!canWrite} value={source} options={insrcOptions} title={tx("Quelle prise physique alimente ce canal")}
           onChange={i => { if (confirm(tx(`Brancher ce canal sur ${insrcOptions[i]} ? Le son du canal va changer immédiatement.`))) set(`${p}/config/insrc`, i); }} />
-        <Select label={tx("Retour USB")} disabled={!canWrite||!model.usbChannels} value={num(values, `${p}/config/rtnsrc`, Number(strip.short) - 1)} options={Array.from({ length: 18 }, (_, i) => `USB ${pad(i + 1)}`)} onChange={i => set(`${p}/config/rtnsrc`, i)} title={tx("Piste de l’ordinateur utilisée en mode USB")} />
+        {model.usbChannels > 0 && <Select label={tx("Retour USB")} disabled={!canWrite} value={num(values, `${p}/config/rtnsrc`, Number(strip.short) - 1)} options={Array.from({ length: 18 }, (_, i) => `USB ${pad(i + 1)}`)} onChange={i => set(`${p}/config/rtnsrc`, i)} title={tx("Piste de l’ordinateur utilisée en mode USB")} />}
       </div>
       <div className="xm-stack">
         <Toggle tone="red" disabled={!canWrite || !headamp} on={phantom} title={tx("Alimentation fantôme (confirmation obligatoire)")}
@@ -191,7 +191,7 @@ export function InputView({ strip, values, set, canWrite, confirmed }: ViewProps
     <Block title={tx("Niveaux d’entrée")}>
       <div className="xm-bars">
         {headamp ? <VBar label={tx("Mic Gain")} help={tx("Amplification du préampli (agit sur la prise physique)")} disabled={!canWrite} value={gain} reset={linInv(0, -12, 60)} display={`${lin(gain, -12, 60) >= 0 ? "+" : ""}${lin(gain, -12, 60).toFixed(1)} dB`} scale={scaleDb(-12, 60, [-12, 0, 12, 24, 36, 48, 60])} onChange={v => set(`${headamp}/gain`, v)} /> : <NotAvailable>{tx("Pas de préampli micro pilotable pour cette source")}</NotAvailable>}
-        {tx(trimBar)}
+        {model.usbChannels > 0 && trimBar}
         <VBar label={tx("Low Cut")} help={tx("Coupe le grave sous cette fréquence")} disabled={!canWrite} value={hpf} display={`${formatHz(logMap(hpf, 20, 400))} Hz`} scale={freqScale(20, 400, [20, 40, 60, 90, 140, 230])} onChange={v => set(`${p}/preamp/hpf`, v)} />
       </div>
       <Toggle tone="cyan" disabled={!canWrite} on={num(values, `${p}/preamp/hpon`) === 1} onClick={() => set(`${p}/preamp/hpon`, num(values, `${p}/preamp/hpon`) === 1 ? 0 : 1)}>{tx("Low Cut actif")}</Toggle>
@@ -481,7 +481,15 @@ export function FxView({ values, set, canWrite, confirmed, open }: ViewProps) {
 const ROUTE_SOURCES = ["Ch01", "Ch02", "Ch03", "Ch04", "Ch05", "Ch06", "Ch07", "Ch08", "Ch09", "Ch10", "Ch11", "Ch12", "Ch13", "Ch14", "Ch15", "Ch16", "AuxL", "AuxR", "Fx1L", "Fx1R", "Fx2L", "Fx2R", "Fx3L", "Fx3R", "Fx4L", "Fx4R", "Bus1", "Bus2", "Bus3", "Bus4", "Bus5", "Bus6", "Send1", "Send2", "Send3", "Send4", "L", "R", ...Array.from({ length: 18 }, (_, i) => `U${pad(i + 1)}`)];
 const ROUTE_TAPS = ["AIN", "AIN+M", "IN", "IN+M", "PREEQ", "PREEQ+M", "POSTEQ", "POSTEQ+M", "PRE", "PRE+M", "POST"];
 const MAIN_SOURCES = ["LR", "MON", "U01-02", "U03-04", "U05-06", "U07-08", "U09-10", "U11-12", "U13-14", "U15-16", "U17-18"];
-export function RoutingView({ values, canWrite, confirmed }: ViewProps) {
+export function RoutingView(props: ViewProps) {
+  const model = useMixerModel();
+  return <MixerRouting key={model.id} {...props}/>;
+}
+function MixerRouting({ values, canWrite, confirmed }: ViewProps) {
+  const model = useMixerModel();
+  const hasUsbInterface = model.usbRecorder === 'interface';
+  const mainSources = hasUsbInterface ? MAIN_SOURCES : MAIN_SOURCES.slice(0, 2);
+  const auxSources = hasUsbInterface ? ROUTE_SOURCES : ROUTE_SOURCES.slice(0, 38);
   const [draft, setDraft] = useState<Record<string, number>>({});
   const value = (a: string, fallback = 0) => draft[a] ?? num(values, a, fallback);
   const change = (a: string, v: number) => setDraft(d => ({ ...d, [a]: v }));
@@ -491,7 +499,7 @@ export function RoutingView({ values, canWrite, confirmed }: ViewProps) {
       const base = `/routing/${group}/${pad(i + 1)}`, src = `${base}/src`, pos = `${base}/pos`;
       return <tr key={base} className={draft[src] !== undefined || draft[pos] !== undefined ? "changed" : ""}>
         <th>{tx(label(i))}</th>
-        <td><select disabled={!canWrite} value={value(src, i)} onChange={e => change(src, Number(e.target.value))} aria-label={tx(`Source ${label(i)}`)}>{(usbLimit ? sources.slice(0, 38) : sources).map((s, k) => <option key={s} value={k}>{tx(s)}</option>)}</select></td>
+        <td><select disabled={!canWrite} value={value(src, i)} onChange={e => change(src, Number(e.target.value))} aria-label={tx("Source")+" "+tx(label(i))}>{(usbLimit ? sources.slice(0, 38) : sources).map((s, k) => <option key={s} value={k}>{tx(s)}</option>)}</select></td>
         {withTap && <td><select disabled={!canWrite} value={value(pos, 8)} onChange={e => change(pos, Number(e.target.value))} aria-label={tx(`Prélèvement ${label(i)}`)}>{ROUTE_TAPS.map((t, k) => <option key={t} value={k}>{tx(t)}</option>)}</select></td>}
       </tr>;
     });
@@ -502,10 +510,10 @@ export function RoutingView({ values, canWrite, confirmed }: ViewProps) {
       <button type="button" disabled={!changed.length} onClick={() => setDraft({})}>{tx("Annuler")}</button>
     </div>
     <div className="xm-routing-grid">
-      <section><h5>{tx("Sorties principales")}</h5><table><tbody>{tx(rows("main", 2, i => i === 0 ? "Main L/R" : "Main 2", false, MAIN_SOURCES))}</tbody></table></section>
-      <section><h5>{tx("Sorties Aux (prises)")}</h5><table><thead><tr><th>{tx("Sortie")}</th><th>{tx("Source")}</th><th>{tx("Prélèvement")}</th></tr></thead><tbody>{tx(rows("aux", 6, i => `Aux ${i + 1}`, true, ROUTE_SOURCES))}</tbody></table></section>
-      <section><h5>{tx("USB vers l’ordinateur")}</h5><table><thead><tr><th>{tx("Piste")}</th><th>{tx("Source")}</th><th>{tx("Prélèvement")}</th></tr></thead><tbody>{tx(rows("usb", 18, i => `USB ${i + 1}`, true, ROUTE_SOURCES, true))}</tbody></table></section>
-      <section><h5>{tx("P16 (retours personnels)")}</h5><table><thead><tr><th>{tx("Canal")}</th><th>{tx("Source")}</th><th>{tx("Prélèvement")}</th></tr></thead><tbody>{tx(rows("p16", 16, i => `P16 ${i + 1}`, true, ROUTE_SOURCES))}</tbody></table></section>
+      <section><h5>{tx("Sorties principales")}</h5><table><tbody>{tx(rows("main", 2, i => i === 0 ? "Main L/R" : "Casque", false, mainSources))}</tbody></table></section>
+      <section><h5>{tx("Sorties Aux (prises)")}</h5><table><thead><tr><th>{tx("Sortie")}</th><th>{tx("Source")}</th><th>{tx("Prélèvement")}</th></tr></thead><tbody>{tx(rows("aux", model.monitorOutputs, i => `Aux ${i + 1}`, true, auxSources))}</tbody></table></section>
+      {hasUsbInterface && <section><h5>{tx("USB vers l’ordinateur")}</h5><table><thead><tr><th>{tx("Piste")}</th><th>{tx("Source")}</th><th>{tx("Prélèvement")}</th></tr></thead><tbody>{tx(rows("usb", model.usbChannels, i => `USB ${i + 1}`, true, ROUTE_SOURCES, true))}</tbody></table></section>}
+      {hasUsbInterface && <section><h5>{tx("P16 (retours personnels)")}</h5><table><thead><tr><th>{tx("Canal")}</th><th>{tx("Source")}</th><th>{tx("Prélèvement")}</th></tr></thead><tbody>{tx(rows("p16", 16, i => `P16 ${i + 1}`, true, ROUTE_SOURCES))}</tbody></table></section>}
     </div>
   </div>;
 }

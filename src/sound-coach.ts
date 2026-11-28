@@ -276,7 +276,7 @@ export class SoundCoach {
   return {...s,basis:'description',measuredAudio:false,canSuggest:['muddy','harsh','boomy','cutoff'].includes(symptom)};
  }
  /** Every value needed for one instrument, in human units (converted by preview). */
- static channelValues(i:Input,measured?:{compThrDb:number|null;gateThrDb:number|null},sound?:CoachSound,headroom?:GainHeadroom){
+ static channelValues(i:Input,measured?:{compThrDb:number|null;gateThrDb:number|null},sound?:CoachSound,headroom?:GainHeadroom,usbPlayback=true){
   const s=source(i.source),p=coachProcessingPreset(s.preset,sound),prefix=`/ch/${String(i.channel).padStart(2,'0')}`;
   const thresholds=measured??(sound==='natural'?thresholdsFrom(s,gainHeadroom(headroom).targetPeakDb,undefined,sound):{compThrDb:s.compThr,gateThrDb:s.gateThr});
   const comp=thresholds.compThrDb,gate=thresholds.gateThrDb;
@@ -287,7 +287,7 @@ export class SoundCoach {
   values[prefix+'/dyn/knee']=2;values[prefix+'/dyn/det']='RMS';values[prefix+'/dyn/auto']=0;values[prefix+'/dyn/mix']=100;
   values[prefix+'/mix/pan']=s.pan;
   // Played by the computer: the channel listens to USB, and USB send N taps after that switch (AIN is the empty socket).
-  if(s.family==='track'){values[prefix+'/preamp/rtnsw']=1;values[`/routing/usb/${String(i.channel).padStart(2,'0')}/pos`]='IN';}
+  if(s.family==='track'&&usbPlayback){values[prefix+'/preamp/rtnsw']=1;values[`/routing/usb/${String(i.channel).padStart(2,'0')}/pos`]='IN';}
   return values;
  }
  async prepare(channel?:number,resetUnused=false):Promise<CoachPreparation>{
@@ -298,7 +298,13 @@ export class SoundCoach {
   const inputs=profile.inputs.filter(i=>channel===undefined||i.channel===channel);if(!inputs.length)throw Error('Ajouter un instrument');
   const status=await this.calibrationStatus(),calibrated:string[]=[],estimated:string[]=[];
   const values:Record<string,Value>={};
-  for(const i of inputs){const c=status.find(c=>c.channel===i.channel);if(c?.valid&&c.thresholds){calibrated.push(i.name);Object.assign(values,SoundCoach.channelValues(i,c.thresholds,profile.sound,profile.headroom));}else{estimated.push(i.name);Object.assign(values,SoundCoach.channelValues(i,undefined,profile.sound,profile.headroom));}}
+  const usbPlayback=this.xr.model().usbRecorder==='interface';
+  for(const i of inputs){
+   const calibration=status.find(c=>c.channel===i.channel);
+   const thresholds=calibration?.valid?calibration.thresholds:undefined;
+   (thresholds?calibrated:estimated).push(i.name);
+   Object.assign(values,SoundCoach.channelValues(i,thresholds??undefined,profile.sound,profile.headroom,usbPlayback));
+  }
   if(resetUnused){
    const used=new Set(inputs.map(i=>i.channel));
    const silentInputs=Array.from({length:this.xr.model().channels},(_,i)=>i+1).filter(ch=>!used.has(ch));
@@ -309,7 +315,7 @@ export class SoundCoach {
   const one=inputs.length===1?source(inputs[0]!.source):null;
   const thresholdsNote=!estimated.length?' Seuils du compresseur et du gate calés sur ton signal mesuré.':calibrated.length?` Seuils calés sur la mesure pour : ${calibrated.join(', ')}. Valeurs de départ (gain pas encore mesuré) pour : ${estimated.join(', ')} — passe par l’étape 3.`:' Seuils = valeurs de départ : règle le gain à l’étape 3 pour que je les cale sur ton vrai signal.';
   return {...await this.control.preview(values),title:one?`Configuration complète : ${one.label.toLowerCase().startsWith(inputs[0]!.name.toLowerCase())?one.label:`${inputs[0]!.name} · ${one.label}`}`:`Configuration complète de ${inputs.length} instruments`,
-   explanation:(profile.sound==='natural'?'Naturel : coupe-bas par instrument, EQ neutre, compression légère et gates désactivés. Les seuils sont des points de départ, à vérifier avec les musiciens. Les traitements de canal sont aussi entendus en façade et dans les autres retours qui les reçoivent.':'Nom, couleur, coupe-bas, égaliseur 4 bandes, compresseur, gate et position stéréo, selon les bonnes pratiques live pour chaque instrument.'+thresholdsNote)+(inputs.some(i=>source(i.source).family==='track')?' Le backing track passe sur sa source USB et son entrée d’enregistrement est réglée pour l’enregistrer. Gain d’entrée, 48 V, volumes et mutes ne sont pas touchés.':' Gain d’entrée, 48 V, volumes, mutes et routage ne sont pas touchés ici.'),inputs:inputs.map(i=>`${i.name} (entrée ${i.channel})`)};
+   explanation:(profile.sound==='natural'?'Naturel : coupe-bas par instrument, EQ neutre, compression légère et gates désactivés. Les seuils sont des points de départ, à vérifier avec les musiciens. Les traitements de canal sont aussi entendus en façade et dans les autres retours qui les reçoivent.':'Nom, couleur, coupe-bas, égaliseur 4 bandes, compresseur, gate et position stéréo, selon les bonnes pratiques live pour chaque instrument.'+thresholdsNote)+(usbPlayback&&inputs.some(i=>source(i.source).family==='track')?' Le backing track passe sur sa source USB et son entrée d’enregistrement est réglée pour l’enregistrer. Gain d’entrée, 48 V, volumes et mutes ne sont pas touchés.':' Gain d’entrée, 48 V, volumes, mutes et routage ne sont pas touchés ici.'),inputs:inputs.map(i=>`${i.name} (entrée ${i.channel})`)};
  }
  /** Monitor mixes: one bus per musician, pre-fader sends shaped by role. */
  static earsValues(profile:CoachProfile,bus?:number){
@@ -335,6 +341,7 @@ export class SoundCoach {
  async prepareEars(bus?:number,resetUnused=false,ears?:EarsShare,mixerProfile?:unknown):Promise<CoachPreparation>{
   const identity=this.control.identity();
   const profile=mixerProfile===undefined?validateProfile(this.profile()):validateProfile(mixerProfile,this.xr.model());const {values,musicians}=SoundCoach.earsValues(profile,bus);
+  if(musicians.some(m=>m.bus>this.xr.model().monitorOutputs))throw Error('Sortie de retour absente sur '+this.xr.model().label);
   if(!musicians.length&&(!resetUnused||bus!==undefined))throw Error(bus?'Aucun musicien sur ce bus':'Ajouter un musicien');if(!profile.inputs.length)throw Error('Ajouter un instrument');
   const group=profile.musicians??[];
   const roster=await ears?.prepareRoster(group,bus);

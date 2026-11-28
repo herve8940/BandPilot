@@ -19,7 +19,7 @@ export function broadcastTargets(interfaces=interfacesSafe()) {
 }
 /**
  * Same 18-channel OSC map as X-AIR Edit: XR18, X18 (rack) and MR18, original and V2 hardware
- * (X-AIR Edit 1.8.1 lists X18V2, XR18V2, MR18V2). XR12/XR16 have a different channel count.
+ * (X-AIR Edit 1.8.1 lists X18V2, XR18V2, MR18V2). XR12 and XR16 have different physical I/O and stereo USB recorders.
  */
 export function isXR18Family(model:string){return /^(XR|X|MR)18(V2)?$/.test(model.trim().toUpperCase());}
 export function parseIdentity(data:Buffer,host:string,port:number):DiscoveredXR18|null {

@@ -45,6 +45,8 @@ test('Backing track chosen as an instrument listens to USB and gets recorded',as
  const values=SoundCoach.channelValues({channel:4,source:'backing-track',name:'Backing'});
  assert.equal(values['/ch/04/preamp/rtnsw'],1);assert.equal(values['/routing/usb/04/pos'],'IN');
  assert.equal(values['/ch/04/dyn/on'],0);
+ const line=SoundCoach.channelValues({channel:16,source:'backing-track',name:'Pistes'},undefined,undefined,undefined,false);
+ assert.equal(line['/ch/16/preamp/rtnsw'],undefined);assert.equal(line['/routing/usb/16/pos'],undefined);assert.equal(line['/ch/16/config/name'],'Pistes');
  assert.equal(SoundCoach.channelValues({channel:4,source:'bass-di',name:'Basse'})['/routing/usb/04/pos'],undefined);
  assert.equal(suggestMusicians([{channel:4,source:'backing-track',name:'Backing'}]).length,0);
  const track=planSession(base({'/ch/04/preamp/rtnsw':1,'/routing/usb/04/pos':2},{instruments:[{channel:4,name:'Backing',family:'track'}]})).tracks.find(t=>t.usb===4)!;

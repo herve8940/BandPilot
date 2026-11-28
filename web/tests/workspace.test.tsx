@@ -43,6 +43,7 @@ test('monitor desk writes only the selected bus sends, EQ and compressor; read-o
   await f.click('Égaliseur du retour');await key('[role="slider"][aria-label="Gain"]');assert.equal(writes.pop()![0],'/bus/2/eq/1/g');
   await f.click('Compression du retour');await key('[role="slider"][aria-label="Seuil"]');assert.equal(writes.pop()![0],'/bus/2/dyn/thr');
   await render(false);writes.length=0;await key('[role="slider"][aria-label="Seuil"]');assert.equal(writes.length,0);
+  await render(false,MIXER_MODELS.XR16);assert.equal(f.dom.window.document.querySelectorAll('.monitor-people button').length,4);
   await render(false,MIXER_MODELS.XR12);assert.equal(f.dom.window.document.querySelectorAll('.monitor-people button').length,2);
   assert.ok(!f.dom.window.document.querySelector('button[aria-pressed="true"]')?.textContent.includes('Bus 6'));
  }finally{await f.close();}
@@ -113,5 +114,26 @@ test('desktop bridge migrates old preferences and restores a custom view with em
   await f.render(null);localStorage.clear();await f.render(<Desk/>);await f.click('Personnaliser');
   assert.deepEqual([...f.dom.window.document.querySelectorAll('.desk-selected-list li')].map(x=>x.getAttribute('data-strip-id')),['ch1','lr']);
   assert.equal(saved['XR18:medium'].density,'comfortable');
+ }finally{await f.close();}
+});
+
+test('routing drops XR18 drafts on a switch to XR16 and offers its four Aux ports',async()=>{
+ const f=await fixture();
+ try{
+  const {RoutingView}=await import('../src/xair/views'),{MixerModelContext}=await import('../src/MixerModel'),{INPUTS}=await import('../src/xair/strips');
+  const props={strip:INPUTS[0]!,values:{},canWrite:true,open:()=>{},set:()=>{},confirmed:async()=>false};
+  const render=(model:typeof MIXER_MODELS.XR16)=>f.render(<MixerModelContext.Provider value={model}><RoutingView {...props}/></MixerModelContext.Provider>);
+  const doc=f.dom.window.document;
+  await render(MIXER_MODELS.XR18);
+  const usb=doc.querySelector('select[aria-label="Source USB 18"]') as HTMLSelectElement;
+  assert.ok(usb);await f.React.act(async()=>{usb.value='2';usb.dispatchEvent(new f.dom.window.Event('change',{bubbles:true}));});
+  assert.equal(doc.querySelector('.xm-routing-actions button').disabled,false);
+  await render(MIXER_MODELS.XR16);
+  assert.equal(doc.querySelector('.xm-routing-actions button').disabled,true);
+  for(const label of ['Source Main L/R','Source Casque'])assert.ok(doc.querySelector('select[aria-label="'+label+'"]'),label);
+  const aux=doc.querySelector('select[aria-label="Source Aux 4"]') as HTMLSelectElement;
+  assert.ok(aux);assert.ok([...aux.options].some(o=>o.textContent==='Bus6'));
+  assert.equal(aux.querySelector('option[value="38"]'),null);
+  for(const label of ['Source Aux 5','Source USB 1','Source P16 1'])assert.equal(doc.querySelector('select[aria-label="'+label+'"]'),null);
  }finally{await f.close();}
 });
