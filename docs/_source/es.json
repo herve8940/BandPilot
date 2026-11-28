@@ -41,6 +41,7 @@
   "modelTitle": "¿Qué mesa utilizas?",
   "modelTexts": [
     "Seis salidas Aux físicas para monitores. La XR18 se ha detectado en un equipo real. El perfil de la MR18 se ha comprobado en simulación.",
+    "16 entradas, ocho previos de micrófono y cuatro salidas Aux para los músicos, además de Main L/R y auriculares estéreo. Grabación estéreo en memoria USB. Perfil probado en simulación en Mac y Android.",
     "Dos salidas Aux físicas para monitores. La grabadora USB es estéreo. La grabación multipista en un ordenador requiere otro modelo.",
     "Compatibilidad parcial y experimental. La mezcla básica y los envíos a buses están disponibles. Las escenas completas y los monitores por teléfono siguen en desarrollo."
   ],

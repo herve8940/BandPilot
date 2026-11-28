@@ -41,6 +41,7 @@
   "modelTitle": "Which mixer do you use?",
   "modelTexts": [
     "Six physical Aux outputs for monitor mixes. The XR18 has been detected on hardware. The MR18 profile has been checked in simulation.",
+    "16 inputs, eight mic preamps and four Aux outputs for musicians, plus Main L/R and stereo headphones. Stereo recording to a USB flash drive. Profile tested in simulation on Mac and Android.",
     "Two physical Aux outputs for monitors. The USB recorder is stereo. Multitrack recording on a computer requires a different model.",
     "Partial, experimental support. Basic mixing and bus sends are available. Full scenes and personal phone monitoring are still in development."
   ],

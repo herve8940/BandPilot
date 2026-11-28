@@ -16,15 +16,15 @@ Ogni effetto X-Air e M-Air ha il proprio pannello. Con le manopole dello Stereo 
 
 ## Installa BandPilot
 
-| Versione desktop 3.0.3 | Download |
+| Versione desktop 3.0.4 | Download |
 | --- | --- |
-| Windows | [Windows (.exe)](https://github.com/herve8940/BandPilot/releases/download/v3.0.3/BandPilot-Windows-3.0.3.exe) |
-| macOS | [Apple Silicon](https://github.com/herve8940/BandPilot/releases/download/v3.0.3/BandPilot-macOS-3.0.3-arm64.dmg) · [Intel](https://github.com/herve8940/BandPilot/releases/download/v3.0.3/BandPilot-macOS-3.0.3-x64.dmg) |
-| Linux | [AppImage](https://github.com/herve8940/BandPilot/releases/download/v3.0.3/BandPilot-Linux-3.0.3-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/herve8940/BandPilot/releases/download/v3.0.3/BandPilot-Linux-3.0.3-amd64.deb) |
+| Windows | [Windows (.exe)](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-Windows-3.0.4.exe) |
+| macOS | [Apple Silicon](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-macOS-3.0.4-arm64.dmg) · [Intel](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-macOS-3.0.4-x64.dmg) |
+| Linux | [AppImage](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-Linux-3.0.4-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-Linux-3.0.4-amd64.deb) |
 
-[Tutti i file e le somme SHA-256](https://github.com/herve8940/BandPilot/releases/tag/v3.0.3)
+[Tutti i file e le somme SHA-256](https://github.com/herve8940/BandPilot/releases/tag/v3.0.4)
 
-**App Android autonoma.** Su tablet Android l’APK controlla il mixer senza computer. Per il proprio mix monitor sul telefono basta scansionare il codice QR condiviso dal gruppo. [Scarica l’APK · 3.0.3-android.1](https://github.com/herve8940/BandPilot/releases/download/android-v3.0.3-android.1/BandPilot-Android-3.0.3-android.1-universal.apk)
+**App Android autonoma.** Su tablet Android l’APK controlla il mixer senza computer. Per il proprio mix monitor sul telefono basta scansionare il codice QR condiviso dal gruppo. [Scarica l’APK · 3.0.4-android.1](https://github.com/herve8940/BandPilot/releases/download/android-v3.0.4-android.1/BandPilot-Android-3.0.4-android.1-universal.apk)
 
 ## Il tuo primo soundcheck
 
@@ -41,6 +41,7 @@ Decidi l’ordine dei brani durante le prove. Sul palco puoi seguire la scaletta
 ## Mixer
 
 - **Behringer XR18 / X18 · Midas MR18** — Sei uscite Aux fisiche per i monitor. Il modello XR18 è stato rilevato su hardware reale. Il profilo MR18 è stato verificato in simulazione.
+- **Behringer XR16** — 16 ingressi, otto preamplificatori microfonici e quattro uscite Aux per i musicisti, oltre a Main L/R e cuffie stereo. Registrazione stereo su chiavetta USB. Profilo provato in simulazione su Mac e Android.
 - **Behringer XR12 · Midas MR12** — Due uscite Aux fisiche per i monitor. Il registratore USB è stereo. Per registrare più tracce su computer serve un altro modello.
 - **Behringer X32 · Rack · Compact · Producer · Core** — Supporto parziale e sperimentale. Sono disponibili il mixaggio di base e le mandate ai bus. Le scene complete e i monitor da telefono sono ancora in sviluppo.
 

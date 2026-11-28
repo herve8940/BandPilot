@@ -16,15 +16,15 @@ Cada efecto de X-Air y M-Air tiene su propio panel. En Stereo Delay, gira los ma
 
 ## Instala BandPilot
 
-| Versión de escritorio 3.0.3 | Descargas |
+| Versión de escritorio 3.0.4 | Descargas |
 | --- | --- |
-| Windows | [Windows (.exe)](https://github.com/herve8940/BandPilot/releases/download/v3.0.3/BandPilot-Windows-3.0.3.exe) |
-| macOS | [Apple Silicon](https://github.com/herve8940/BandPilot/releases/download/v3.0.3/BandPilot-macOS-3.0.3-arm64.dmg) · [Intel](https://github.com/herve8940/BandPilot/releases/download/v3.0.3/BandPilot-macOS-3.0.3-x64.dmg) |
-| Linux | [AppImage](https://github.com/herve8940/BandPilot/releases/download/v3.0.3/BandPilot-Linux-3.0.3-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/herve8940/BandPilot/releases/download/v3.0.3/BandPilot-Linux-3.0.3-amd64.deb) |
+| Windows | [Windows (.exe)](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-Windows-3.0.4.exe) |
+| macOS | [Apple Silicon](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-macOS-3.0.4-arm64.dmg) · [Intel](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-macOS-3.0.4-x64.dmg) |
+| Linux | [AppImage](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-Linux-3.0.4-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-Linux-3.0.4-amd64.deb) |
 
-[Todos los archivos y sumas SHA-256](https://github.com/herve8940/BandPilot/releases/tag/v3.0.3)
+[Todos los archivos y sumas SHA-256](https://github.com/herve8940/BandPilot/releases/tag/v3.0.4)
 
-**Aplicación Android autónoma.** En una tableta Android, el APK controla la mesa sin ordenador. Para acceder a tu mezcla de monitores desde el teléfono, solo tienes que escanear el QR que comparta el grupo. [Descargar el APK · 3.0.3-android.1](https://github.com/herve8940/BandPilot/releases/download/android-v3.0.3-android.1/BandPilot-Android-3.0.3-android.1-universal.apk)
+**Aplicación Android autónoma.** En una tableta Android, el APK controla la mesa sin ordenador. Para acceder a tu mezcla de monitores desde el teléfono, solo tienes que escanear el QR que comparta el grupo. [Descargar el APK · 3.0.4-android.1](https://github.com/herve8940/BandPilot/releases/download/android-v3.0.4-android.1/BandPilot-Android-3.0.4-android.1-universal.apk)
 
 ## Tu primera prueba de sonido
 
@@ -41,6 +41,7 @@ Ordena los temas durante el ensayo. En el escenario puedes seguir el repertorio 
 ## Mesas
 
 - **Behringer XR18 / X18 · Midas MR18** — Seis salidas Aux físicas para monitores. La XR18 se ha detectado en un equipo real. El perfil de la MR18 se ha comprobado en simulación.
+- **Behringer XR16** — 16 entradas, ocho previos de micrófono y cuatro salidas Aux para los músicos, además de Main L/R y auriculares estéreo. Grabación estéreo en memoria USB. Perfil probado en simulación en Mac y Android.
 - **Behringer XR12 · Midas MR12** — Dos salidas Aux físicas para monitores. La grabadora USB es estéreo. La grabación multipista en un ordenador requiere otro modelo.
 - **Behringer X32 · Rack · Compact · Producer · Core** — Compatibilidad parcial y experimental. La mezcla básica y los envíos a buses están disponibles. Las escenas completas y los monitores por teléfono siguen en desarrollo.
 

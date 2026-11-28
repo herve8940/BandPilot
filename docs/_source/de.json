@@ -41,6 +41,7 @@
   "modelTitle": "Welches Mischpult verwendest du?",
   "modelTexts": [
     "Sechs physische Aux-Ausgänge für Monitore. Die XR18 wurde an echter Hardware erkannt. Das MR18-Profil wurde in der Simulation geprüft.",
+    "16 Eingänge, acht Mikrofonvorverstärker und vier Aux-Ausgänge für die Musiker, dazu Main L/R und ein Stereo-Kopfhörerausgang. Stereoaufnahme auf USB-Stick. Profil auf Mac und Android in Simulation getestet.",
     "Zwei physische Aux-Ausgänge für Monitore. Der USB-Recorder nimmt in Stereo auf. Mehrspuraufnahmen am Computer erfordern ein anderes Modell.",
     "Teilweise und experimentell unterstützt. Grundlegende Mischfunktionen und Bus-Sends sind verfügbar. Vollständige Szenen und Monitormixe am Telefon sind noch in Entwicklung."
   ],

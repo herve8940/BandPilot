@@ -7,8 +7,8 @@ const check = process.argv[2] === '--check';
 if (process.argv.length > (check ? 3 : 2)) throw Error('Usage: node docs/_source/render.mjs [--check]');
 const site = 'https://herve8940.github.io/BandPilot/';
 const repo = 'https://github.com/herve8940/BandPilot';
-const desktop = '3.0.3';
-const android = '3.0.3-android.1';
+const desktop = '3.0.4';
+const android = '3.0.4-android.1';
 const desktopRelease = `${repo}/releases/tag/v${desktop}`;
 const androidRelease = `${repo}/releases/tag/android-v${android}`;
 const androidFile = `${repo}/releases/download/android-v${android}/BandPilot-Android-${android}-universal.apk`;
@@ -19,7 +19,7 @@ const systems = [
   ['Linux', [['AppImage', `Linux-${desktop}-x86_64.AppImage`], ['Debian / Ubuntu', `Linux-${desktop}-amd64.deb`]]],
 ];
 const langs = ['fr', 'en', 'de', 'es', 'it'];
-const models = ['Behringer XR18 / X18 · Midas MR18', 'Behringer XR12 · Midas MR12', 'Behringer X32 · Rack · Compact · Producer · Core'];
+const models = ['Behringer XR18 / X18 · Midas MR18', 'Behringer XR16', 'Behringer XR12 · Midas MR12', 'Behringer X32 · Rack · Compact · Producer · Core'];
 const views = [['balance', 'balance'], ['monitors', 'monitors'], ['show', 'show'], ['mixer', 'hero']];
 const photos = 'images/bandpilot-3.0/';
 const language = Object.fromEntries(langs.map(l => [l, JSON.parse(read(`docs/_source/${l}.json`))]));

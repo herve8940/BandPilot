@@ -41,6 +41,7 @@
   "modelTitle": "Quale mixer usi?",
   "modelTexts": [
     "Sei uscite Aux fisiche per i monitor. Il modello XR18 è stato rilevato su hardware reale. Il profilo MR18 è stato verificato in simulazione.",
+    "16 ingressi, otto preamplificatori microfonici e quattro uscite Aux per i musicisti, oltre a Main L/R e cuffie stereo. Registrazione stereo su chiavetta USB. Profilo provato in simulazione su Mac e Android.",
     "Due uscite Aux fisiche per i monitor. Il registratore USB è stereo. Per registrare più tracce su computer serve un altro modello.",
     "Supporto parziale e sperimentale. Sono disponibili il mixaggio di base e le mandate ai bus. Le scene complete e i monitor da telefono sono ancora in sviluppo."
   ],

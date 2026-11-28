@@ -16,15 +16,15 @@ Sur X-Air et M-Air, chaque effet a sa façade. Sur le Stereo Delay, tourne les p
 
 ## Installe BandPilot
 
-| Version ordinateur 3.0.3 | Téléchargements |
+| Version ordinateur 3.0.4 | Téléchargements |
 | --- | --- |
-| Windows | [Windows (.exe)](https://github.com/herve8940/BandPilot/releases/download/v3.0.3/BandPilot-Windows-3.0.3.exe) |
-| macOS | [Apple Silicon](https://github.com/herve8940/BandPilot/releases/download/v3.0.3/BandPilot-macOS-3.0.3-arm64.dmg) · [Intel](https://github.com/herve8940/BandPilot/releases/download/v3.0.3/BandPilot-macOS-3.0.3-x64.dmg) |
-| Linux | [AppImage](https://github.com/herve8940/BandPilot/releases/download/v3.0.3/BandPilot-Linux-3.0.3-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/herve8940/BandPilot/releases/download/v3.0.3/BandPilot-Linux-3.0.3-amd64.deb) |
+| Windows | [Windows (.exe)](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-Windows-3.0.4.exe) |
+| macOS | [Apple Silicon](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-macOS-3.0.4-arm64.dmg) · [Intel](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-macOS-3.0.4-x64.dmg) |
+| Linux | [AppImage](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-Linux-3.0.4-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-Linux-3.0.4-amd64.deb) |
 
-[Tous les fichiers et sommes SHA-256](https://github.com/herve8940/BandPilot/releases/tag/v3.0.3)
+[Tous les fichiers et sommes SHA-256](https://github.com/herve8940/BandPilot/releases/tag/v3.0.4)
 
-**Application Android autonome.** Sur tablette Android, l’APK pilote la console sans ordinateur. Pour un retour personnel sur téléphone, scanne simplement le QR fourni par le groupe. [Télécharger l’APK · 3.0.3-android.1](https://github.com/herve8940/BandPilot/releases/download/android-v3.0.3-android.1/BandPilot-Android-3.0.3-android.1-universal.apk)
+**Application Android autonome.** Sur tablette Android, l’APK pilote la console sans ordinateur. Pour un retour personnel sur téléphone, scanne simplement le QR fourni par le groupe. [Télécharger l’APK · 3.0.4-android.1](https://github.com/herve8940/BandPilot/releases/download/android-v3.0.4-android.1/BandPilot-Android-3.0.4-android.1-universal.apk)
 
 ## Ta première balance
 
@@ -41,6 +41,7 @@ Prépare l’ordre des morceaux en répétition. En concert, retrouve la setlist
 ## Consoles
 
 - **Behringer XR18 / X18 · Midas MR18** — Six sorties Aux pour les retours. La XR18 a été détectée sur matériel réel. Le profil MR18 a été vérifié en simulation.
+- **Behringer XR16** — 16 entrées, huit préamplis micro et quatre sorties Aux pour les musiciens, avec Main L/R et casque stéréo. Enregistrement stéréo sur clé USB. Profil testé en simulation sur Mac et Android.
 - **Behringer XR12 · Midas MR12** — Deux sorties Aux physiques pour les retours. L’enregistreur USB est stéréo. L’enregistrement multipiste sur ordinateur demande un autre modèle.
 - **Behringer X32 · Rack · Compact · Producer · Core** — Prise en charge partielle et expérimentale. Le mixage de base et les envois aux bus sont disponibles. Les scènes complètes et les retours téléphone restent à adapter.
 

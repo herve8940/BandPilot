@@ -41,6 +41,7 @@
   "modelTitle": "Quelle console utilises-tu ?",
   "modelTexts": [
     "Six sorties Aux pour les retours. La XR18 a été détectée sur matériel réel. Le profil MR18 a été vérifié en simulation.",
+    "16 entrées, huit préamplis micro et quatre sorties Aux pour les musiciens, avec Main L/R et casque stéréo. Enregistrement stéréo sur clé USB. Profil testé en simulation sur Mac et Android.",
     "Deux sorties Aux physiques pour les retours. L’enregistreur USB est stéréo. L’enregistrement multipiste sur ordinateur demande un autre modèle.",
     "Prise en charge partielle et expérimentale. Le mixage de base et les envois aux bus sont disponibles. Les scènes complètes et les retours téléphone restent à adapter."
   ],
