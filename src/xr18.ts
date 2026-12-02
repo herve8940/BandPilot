@@ -1,3 +1,4 @@
+import {x32ConfirmedRoute} from '../shared/x32-routing.js';
 import {canEditFx,FX_SCHEMAS,type FxVector,defaultFxParameters} from '../shared/fx-parameters.js';
 import {DEFAULT_MIXER,identifyMixer,type MixerProfile,type MixerModelId} from '../shared/mixer-models.js';
 import {supportsMixerAddress,toMixerAddress,fromMixerAddress,x32Topology} from './mixer-capabilities.js';
@@ -202,7 +203,7 @@ export class XR18 extends EventEmitter {
    * the quantized value actually stored by the XR18.
    */
   liveSet(address:string,value:number|string){
-    if(!liveAllowed(address))throw Error('Paramètre non autorisé en contrôle direct : '+address);
+    if(!liveAllowed(address)||(this.profile.family==='x32'&&x32ConfirmedRoute(address)))throw Error('Paramètre non autorisé en contrôle direct : '+address);
     this.supported(address);
     this.guardMain(address,value);
     const checked:Value=SOLO.test(address)?(value===1||value===0?value:(()=>{throw Error('Solo 0 ou 1');})()):this.validateWrite(address,value);

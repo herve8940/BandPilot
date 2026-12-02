@@ -39,6 +39,8 @@ import { WebSocketServer, WebSocket } from "ws";
 import {discoverXR18} from "./discovery.js";
 import {EarsShare} from "./ears.js";
 import {RehearsalDesk} from "./rehearsal-desk.js";
+import {concertCheck} from "./concert-check.js";
+import {CONCERT_CHECK_ROUTE} from "../shared/concert-check.js";
 import {blankSceneValues,BLANK_SCENE_TEXT} from "./blank-scene.js";
 import {ConnectionManager,loadConnection} from "./connection.js";
 import {dirname,join} from "node:path";
@@ -216,6 +218,13 @@ const handler: http.RequestListener = async (req, res) => {
     else if(req.method==='POST')res.end(JSON.stringify(library.saveSurfaces(await body(req))));
     else{res.writeHead(405);res.end('{}');}
    }catch(error){res.writeHead(400);res.end(JSON.stringify({error:(error as Error).message}));}
+   return;
+  }
+  if(path===CONCERT_CHECK_ROUTE){
+   if(user?.role!=='admin'){res.writeHead(403);res.end(JSON.stringify({error:'Administration requise'}));return;}
+   if(req.method!=='GET'){res.writeHead(405,{Allow:'GET'});res.end('{}');return;}
+   res.setHeader('Cache-Control','no-store');
+   res.end(JSON.stringify(await concertCheck(xr18,rehearsalDesk,()=>ears.status(),!androidUpdates)));
    return;
   }
   if(path.startsWith('/api/rehearsal-desk/')){

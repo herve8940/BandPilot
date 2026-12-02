@@ -17,10 +17,10 @@ Les six bus internes de la petite famille X-Air ne signifient pas six prises de 
 ## X32 : fonctions encore à adapter
 
 - Préamplis et affectation des sources (prises locales, stageboxes AES50, gains partagés, trim et 48 V).
-- Routage complet, affectation des sorties et envois des bus vers les matrices.
+- Routage physique complet et affectation des sorties. Le routage interne prend en charge les canaux et les bus vers les Main stéréo et mono et les envois des 16 bus et des deux Main vers les six matrices. Ces derniers demandent confirmation et lecture de retour ; ils ne modifient pas le patch matériel.
 - Aux/retours FX et édition complète des huit processeurs. Le rappel portable couvre les algorithmes compatibles des slots 1 à 4.
 - Scènes complètes et synchronisation Table↔PC ; aucun fichier X-Air n’est envoyé comme scène X32.
-- Spectre, réduction de gain et mesures des sorties. Les niveaux des 32 entrées alimentent déjà les vumètres de la surface MIDI.
+- Spectre, réduction de gain et mesures des sorties. Les niveaux des 32 entrées alimentent les vumètres de la console et de la surface MIDI. Les niveaux de bus/matrices ne sont pas simulés.
 - Détection de la carte audio et de son routage, préparation multipiste REAPER.
 - Adaptation du coach et des retours téléphone aux 32 canaux / 16 bus.
 - Validation physique de chaque trajet, avant utilisation live.

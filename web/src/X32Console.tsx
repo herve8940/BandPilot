@@ -1,13 +1,14 @@
 import {tx, getLocale} from "./i18n";
 import {useEffect,useState} from 'react';
-import {Fader,Knob,num,useLiveMixer,type Values,type SetFn} from './xair/controls';
+import {Fader,Meter,Knob,num,useLiveMixer,type Values,type SetFn} from './xair/controls';
 import {EqView,type ViewProps} from './xair/views';
 import {VisualCompressor} from './expert/DynamicsControls';
 import {faderToDb,formatDb,logMap} from './xairMath';
 import {stripName,type Strip} from './xair/strips';
+import {X32Routes} from './X32Routes';
 import {useMixerModel} from './MixerModel';
 import './x32-console.css';
-const channels=Array.from({length:32},(_,i):Strip=>({id:`ch${i+1}`,kind:'ch',prefix:`/ch/${String(i+1).padStart(2,'0')}`,short:String(i+1),fallback:`Canal ${i+1}`,meters:[]}));
+const channels=Array.from({length:32},(_,i):Strip=>({id:`ch${i+1}`,kind:'ch',prefix:`/ch/${String(i+1).padStart(2,'0')}`,short:String(i+1),fallback:`Canal ${i+1}`,meters:[i]}));
 const buses=Array.from({length:16},(_,i):Strip=>({id:`bus${i+1}`,kind:'bus',prefix:`/bus/${i+1}`,short:`Bus ${i+1}`,fallback:`Bus ${i+1}`,meters:[]}));
 const dcas=Array.from({length:8},(_,i):Strip=>({id:`dca${i+1}`,kind:'dca',prefix:`/dca/${i+1}`,short:`DCA ${i+1}`,fallback:`DCA ${i+1}`,meters:[]}));
 const matrices=Array.from({length:6},(_,i):Strip=>({id:`matrix${i+1}`,kind:'bus',prefix:`/mtx/${String(i+1).padStart(2,'0')}`,short:`Mtx ${i+1}`,fallback:`Matrice ${i+1}`,meters:[]}));
@@ -31,8 +32,9 @@ export function X32Console({canWrite,simulation=false}:{canWrite:boolean;simulat
   {live.message&&<p role="alert">{tx(live.message)}</p>}
   <nav className="visual-bank-select" aria-label={tx("Banques X32")}>{banks.map((b,i)=><button key={tx(b.name)} type="button" aria-pressed={i===bank} onClick={()=>setBank(i)}>{tx(b.name)}</button>)}</nav>
   <div className="xs2-body">
-   <div className="x32-strips">{banks[bank]!.strips.map(s=>{const a=levelAddress(s),o=muteAddress(s),on=num(values,o,1)===1;return <article key={s.id} className={selected.id===s.id?'selected':''}><button type="button" className="x32-name" onClick={()=>setSelected(s)}>{stripName(s,values)}</button><small>{tx(s.short)}</small>{s.kind==='ch'&&<RadioLevel channel={Number(s.short)}/>}<div className="x32-fader"><Fader label={tx(`Volume ${stripName(s,values)}`)} value={num(values,a)} disabled={!writable} onChange={v=>set(a,v)}/></div><output>{tx(formatDb(faderToDb(num(values,a))))}{tx(" dB")}</output><button type="button" disabled={!writable} aria-pressed={!on} onClick={()=>set(o,on?0:1)}>{tx("Mute")}</button></article>;})}</div>
+   <div className="x32-strips">{banks[bank]!.strips.map(s=>{const a=levelAddress(s),o=muteAddress(s),on=num(values,o,1)===1;return <article key={s.id} className={selected.id===s.id?'selected':''}><button type="button" className="x32-name" onClick={()=>setSelected(s)}>{stripName(s,values)}</button><small>{tx(s.short)}</small>{s.kind==='ch'&&<RadioLevel channel={Number(s.short)}/>}<div className="x32-fader"><Fader label={tx(`Volume ${stripName(s,values)}`)} value={num(values,a)} disabled={!writable} onChange={v=>set(a,v)}/>{s.kind==='ch'&&<div className="xm x32-channel-meter"><Meter indexes={s.meters}/></div>}</div><output>{tx(formatDb(faderToDb(num(values,a))))}{tx(" dB")}</output><button type="button" disabled={!writable} aria-pressed={!on} onClick={()=>set(o,on?0:1)}>{tx("Mute")}</button></article>;})}</div>
    <section className="x32-selected"><header><h2>{stripName(selected,values)}</h2>{available&&<div className="xm"><Knob label={tx("Panorama")} disabled={!writable} value={num(values,`${selected.prefix}/mix/pan`,.5)} display={String(Math.round((num(values,`${selected.prefix}/mix/pan`,.5)-.5)*200))} bipolar reset={.5} onChange={v=>set(`${selected.prefix}/mix/pan`,v)}/></div>}</header>
+    <X32Routes key={model.id+selected.prefix} prefix={selected.prefix} source={stripName(selected,values)} values={values} writable={writable} confirmed={confirmed}/>
     {selected.kind==='ch'&&<RadioSettings channel={Number(selected.short)}/>}
     {available&&<><nav className="visual-process-tabs" aria-label={tx("Traitements X32")}>{(['comp','eq',...(selected.kind==='ch'?['gate','sends']:[])] as const).map(id=><button key={id} type="button" aria-pressed={step===id} onClick={()=>setStep(id as typeof step)}>{tx({comp:'Compresseur',eq:'Égaliseur',gate:'Gate',sends:'Envois'}[id])}</button>)}</nav><div className="xm visual-processor">{step==='eq'?<EqView {...props}/>:step==='gate'&&selected.kind==='ch'?<X32Gate strip={selected} values={values} set={set} writable={writable}/>:step==='sends'&&selected.kind==='ch'?<div className="x32-sends">{buses.map((b,i)=>{const a=`${selected.prefix}/mix/${String(i+1).padStart(2,'0')}/level`;return <label key={b.id}>{stripName(b,values)}<input type="range" aria-label={tx(`Envoi ${stripName(selected,values)} vers ${stripName(b,values)}`)} min="0" max="1" step=".005" value={num(values,a)} disabled={!writable} onChange={e=>set(a,Number(e.target.value))}/><output>{tx(formatDb(faderToDb(num(values,a))))}{tx(" dB")}</output></label>;})}</div>:<VisualCompressor {...props} advanced={false}/>}</div></>}
    </section>

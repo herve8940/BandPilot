@@ -23,3 +23,12 @@ html .studio.app2 .concert-manual{display:grid;grid-template-columns:repeat(2,mi
 .concert-playhead progress{width:100%;height:8px;accent-color:var(--bp-purple)}
 .concert-order ol{max-height:65dvh;overflow-y:auto;scrollbar-width:thin}
 .concert-open,.import-projects-toggle{display:inline-flex;align-items:center;gap:8px;min-height:44px}
+.concert-check{min-width:0;margin-block-end:12px}
+.concert-check-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.concert-check-head h2{font-size:16px;margin:0}
+.concert-check-head button{display:inline-flex;align-items:center;gap:8px;min-height:44px}
+.concert-check-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-block:12px}
+.concert-check-results>div{min-width:0;border:1px solid var(--bp-line);border-radius:8px;padding:10px;overflow-wrap:anywhere}
+.concert-check-results dt{font-weight:700}
+.concert-check-results dd{margin:4px 0}
+.concert-check-results ul{padding-inline-start:18px;margin-block:4px 0}

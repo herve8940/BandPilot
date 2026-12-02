@@ -32,6 +32,7 @@ const KIND_LABEL: Record<string, string> = { scene: "Scène complète", "native-
 export function ScenesPage({ mode, canWrite, blankActions, blankBackup }: { mode: "real" | "simulation"; canWrite: boolean; blankActions?:ReactNode; blankBackup?:string|null }) {
   const model=useMixerModel(), portableOnly=model.family==='x32';
   const [section,setSection]=useState(portableOnly?'portable':'scenes');
+  const importLabel=portableOnly?'Importer une scène portable':'Importer une scène ou un preset';
   const [outputBackup,setOutputBackup]=useState<Entry|null>(null);
   const [selective,setSelective]=useState<Entry|null>(null);
   const fileInput=useRef<HTMLInputElement>(null);
@@ -149,7 +150,7 @@ export function ScenesPage({ mode, canWrite, blankActions, blankBackup }: { mode
   return <section className="studio-panel pad studio-control scenes-page">
     <header className="library-header">
       <div className="library-title"><span className="library-emblem"><Layers size={26}/></span><div><h2>{tx("Scènes et presets")}</h2><p>{tx('Une balance complète ou le son d’un instrument, à retrouver au bon moment.')}</p></div></div>
-      {admin&&<div className="scene-import-toolbar"><button type="button" disabled={!!busy||applying} onClick={()=>fileInput.current?.click()}><Upload size={17}/>{tx('Importer une scène ou un preset')}</button><input ref={fileInput} type="file" hidden aria-label={tx('Importer une scène ou un preset')} disabled={!!busy} accept={portableOnly?".json":".json,.scn,.chn"} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void importFile(file);}}/><small>.json · .scn · .chn</small></div>}
+      {admin&&<div className="scene-import-toolbar"><button type="button" disabled={!!busy||applying} onClick={()=>fileInput.current?.click()}><Upload size={17}/>{tx(importLabel)}</button><input ref={fileInput} type="file" hidden aria-label={tx(importLabel)} disabled={!!busy} accept={portableOnly?".json":".json,.scn,.chn"} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void importFile(file);}}/><small>{portableOnly?'.json':'.json · .scn · .chn'}</small></div>}
     </header>
     <nav className="library-nav" aria-label={tx('Bibliothèque de réglages')}>
       {[{id:'scenes',label:'Scènes complètes',count:scenes.length,Icon:Layers},{id:'portable',label:'Scènes portables',count:entries.filter(e=>e.kind==='portable-scene').length,Icon:Layers},{id:'presets',label:'Presets par piste',count:entries.filter(e=>['room-profile','channel-kit','channel-preset','fx'].includes(e.kind)).length,Icon:SlidersHorizontal},{id:'sheets',label:'Fiches de balance',count:entries.filter(e=>e.kind==='balance-sheet').length,Icon:ClipboardList},{id:'history',label:'Historique',count:autos.length,Icon:History}].filter(item=>!portableOnly||['portable','history'].includes(item.id)).map(({id,label,count,Icon})=><button key={id} type="button" aria-pressed={section===id} onClick={()=>setSection(id)}><Icon size={18}/><span>{tx(label)}</span><small>{count}</small></button>)}
