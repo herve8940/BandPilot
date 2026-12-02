@@ -161,7 +161,7 @@ const handler: http.RequestListener = async (req, res) => {
   if(process.env.BANDPILOT_ANDROID==='1'&&path==='/api/android/suspend'&&req.method==='POST'){
    await connection.suspend();res.end(JSON.stringify({ok:true}));return;
   }
-  if(process.env.BANDPILOT_ANDROID==='1'&&/^\/api\/(?:reaper|workshop)(?:\/|$)/.test(path)){
+  if(process.env.BANDPILOT_ANDROID==='1'&&/^\/api\/(?:reaper|rehearsal-desk|show|workshop)(?:\/|$)/.test(path)){
    res.writeHead(501);res.end(JSON.stringify({error:'REAPER et l’Atelier du son sont disponibles dans BandPilot sur ordinateur.'}));return;
   }
   if(path==='/api/auth'&&req.method==='GET'){res.end(JSON.stringify({enabled:access.enabled(),user:access.user(req)}));return;}
