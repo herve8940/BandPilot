@@ -45,6 +45,15 @@ test('concert check matches saved projects by file, reports ambiguity and does n
   assert.match(text,/Morceaux sans projet REAPER lié : 1/);
   assert.match(text,/Partage QR non disponible/);
   assert.deepEqual(requests,[['/api/concert/check','GET']]);
+  await React.act(async()=>root.render(<ConcertCheckPanel desktop={false} entries={songs.map(song=>({song}))}/>));
+  const tablet=document.querySelector('.concert-check')!.textContent!;
+  assert.match(tablet,/REAPER disponible sur ordinateur uniquement/);
+  assert.match(tablet,/Main stéréo coupé/);
+  assert.match(tablet,/Morceaux dans la setlist : 4/);
+  assert.match(tablet,/Partage QR non disponible/);
+  assert.doesNotMatch(tablet,/Onglets ouverts|Onglet fermé|Le pont|transport est déjà|Morceaux sans projet REAPER lié/);
+  assert.deepEqual(requests,[['/api/concert/check','GET']]);
+
  }finally{
   await React.act(async()=>root.unmount());
   dom.window.close();

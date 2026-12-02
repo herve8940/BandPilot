@@ -4131,5 +4131,8 @@
   "Confirmer la modification de cet envoi ?": "¿Confirmar el cambio de este envío?",
   "En attente d’une valeur de la console": "Esperando un valor de la consola",
   "Envoi activé": "Envío activado",
-  "Matrice": "Matriz"
+  "Matrice": "Matriz",
+  "Dans Répertoire, ajoute manuellement tes morceaux à la setlist, choisis leur ordre et joins les fiches PDF si besoin.": "En Repertorio, añade tus canciones a la lista manualmente, elige el orden y adjunta las fichas PDF si las necesitas.",
+  "Sur Android, le concert suit la setlist et les fiches PDF sans piloter le son. REAPER et l’Atelier du son nécessitent BandPilot sur ordinateur.": "En Android, Concierto sigue la lista y las fichas PDF sin controlar el audio. REAPER y el Taller de sonido requieren BandPilot en un ordenador.",
+  "Sur Android, importe un fichier de mesure. Pour une mesure directe au micro, utilise BandPilot sur ordinateur.": "En Android, importa un archivo de medición. Para medir directamente con un micrófono, usa BandPilot en un ordenador."
 }

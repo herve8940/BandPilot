@@ -146,7 +146,7 @@ const rehearsalDesk=new RehearsalDesk(bridge,()=>workshop.blocksRecording(),asyn
  return plan.tracks.filter(t=>t.selected).map(({usb,name,stereo})=>({usb,name,stereo,available:plan.usbMode!=='2x2'||usb+Number(stereo)<=2}));
 });
 // Musicians' monitor mixes on the local network (QR links). Off until started from the app.
-const ears=new EarsShare(dbPath,xr18,()=>process.env.XR18_WEB_DIST,()=>studioApi.busy?'Une opération est en cours sur l’ordinateur, réessaie dans un instant':null,undefined,(bus,name,stereo)=>personalPatch(coach.profile(),bus,name,stereo),rehearsalDesk);
+const ears=new EarsShare(dbPath,xr18,()=>process.env.XR18_WEB_DIST,()=>studioApi.busy?'Une opération est en cours sur l’ordinateur, réessaie dans un instant':null,undefined,(bus,name,stereo)=>personalPatch(coach.profile(),bus,name,stereo),androidUpdates?undefined:rehearsalDesk);
 const listenHost=process.env.XR18_HTTP_HOST??'127.0.0.1';
 const tls=process.env.XR18_TLS_CERT&&process.env.XR18_TLS_KEY?{cert:await readFile(process.env.XR18_TLS_CERT),key:await readFile(process.env.XR18_TLS_KEY)}:undefined;
 if(!['127.0.0.1','localhost'].includes(listenHost)&&(!tls||!access.enabled()))throw Error('Accès réseau : HTTPS et comptes configurés requis.');
@@ -224,7 +224,7 @@ const handler: http.RequestListener = async (req, res) => {
    if(user?.role!=='admin'){res.writeHead(403);res.end(JSON.stringify({error:'Administration requise'}));return;}
    if(req.method!=='GET'){res.writeHead(405,{Allow:'GET'});res.end('{}');return;}
    res.setHeader('Cache-Control','no-store');
-   res.end(JSON.stringify(await concertCheck(xr18,rehearsalDesk,()=>ears.status(),!androidUpdates)));
+   res.end(JSON.stringify(await concertCheck(xr18,androidUpdates?null:rehearsalDesk,()=>ears.status())));
    return;
   }
   if(path.startsWith('/api/rehearsal-desk/')){

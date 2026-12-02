@@ -1,3 +1,4 @@
+import {isAndroid} from '../platform';
 import {useEffect,useRef,useState} from 'react';
 import {ACOUSTIC_BANDS,ACOUSTIC_CLIP,acousticBins,acousticResponse,accumulateAcousticSpectrum,type AcousticPoint} from '../../../shared/acoustic-measurement';
 import './studio-additions.css';
@@ -39,7 +40,11 @@ function downloadPinkNoise(){
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-export function AcousticMeasurement({curve,onCurve}:{curve:AcousticPoint[]|null;onCurve:(curve:AcousticPoint[]|null)=>void}){
+type AcousticProps={curve:AcousticPoint[]|null;onCurve:(curve:AcousticPoint[]|null)=>void};
+export function AcousticMeasurement(props:AcousticProps){
+ return isAndroid?<p>{tx('Sur Android, importe un fichier de mesure. Pour une mesure directe au micro, utilise BandPilot sur ordinateur.')}</p>:<DesktopAcousticMeasurement {...props}/>;
+}
+function DesktopAcousticMeasurement({curve,onCurve}:AcousticProps){
  const session=useRef<Capture|null>(null),generation=useRef(0),floor=useRef<{spectrum:number[];device:string;sampleRate:number}|null>(null);
  const [phase,setPhase]=useState<'idle'|'ambient'|'ready'|'signal'|'result'>('idle');
  const [devices,setDevices]=useState<MediaDeviceInfo[]>([]),[device,setDevice]=useState('');

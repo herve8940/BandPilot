@@ -5,6 +5,7 @@ import {EqView,type ViewProps} from './xair/views';
 import {VisualCompressor} from './expert/DynamicsControls';
 import {faderToDb,formatDb,logMap} from './xairMath';
 import {stripName,type Strip} from './xair/strips';
+import {showMidiControls} from './platform';
 import {X32Routes} from './X32Routes';
 import {useMixerModel} from './MixerModel';
 import './x32-console.css';
@@ -28,7 +29,7 @@ export function X32Console({canWrite,simulation=false}:{canWrite:boolean;simulat
  return <section className="xs2 xs3 xs-expert-desk x32-core" aria-label={tx(`Console ${model.label}`)}>
   <header className="x32-heading"><strong>{tx(model.brand)} {tx(model.label)}</strong><span>{tx(!online?'Hors ligne':simulation?'Simulation':writable?'Contrôle actif':'Lecture seule')}{tx(" · 32 canaux · 16 bus · 8 DCA · 6 matrices")}</span></header>
   <p className="x32-note">{tx("L’adaptateur X32 / M32 gère les tranches, les envois vers les bus, les scènes portables et les vumètres d’entrée sur X-Touch. Le routage matériel, les préamplis, les scènes complètes et la carte USB restent à adapter.")}</p>
-  <details><summary>X-Touch · MIDI</summary><McuPanel key={model.id} values={values} set={set} selected={selected.kind==='ch'?Number(selected.short):0} channels={32} buses={model.buses} select={n=>{setBank(n>16?1:0);setSelected(channels[n-1]!);}} writable={writable}/></details>
+  {showMidiControls()&&<details><summary>X-Touch · MIDI</summary><McuPanel key={model.id} values={values} set={set} selected={selected.kind==='ch'?Number(selected.short):0} channels={32} buses={model.buses} select={n=>{setBank(n>16?1:0);setSelected(channels[n-1]!);}} writable={writable}/></details>}
   {live.message&&<p role="alert">{tx(live.message)}</p>}
   <nav className="visual-bank-select" aria-label={tx("Banques X32")}>{banks.map((b,i)=><button key={tx(b.name)} type="button" aria-pressed={i===bank} onClick={()=>setBank(i)}>{tx(b.name)}</button>)}</nav>
   <div className="xs2-body">

@@ -7,12 +7,12 @@ type Returns={running:boolean;port:number;addresses:readonly string[];clients:nu
 
 /** Fresh mute read, no console parameters written. The rest is metadata for this manual snapshot. */
 export async function concertCheck(
- mixer:Mixer,desk:Pick<RehearsalDesk,'state'>,returnsStatus:()=>Returns,desktop:boolean,
+ mixer:Mixer,desktopDesk:Pick<RehearsalDesk,'state'>|null,returnsStatus:()=>Returns,
 ):Promise<ConcertCheck>{
  const initial=mixer.status(),generation=mixer.connectionId();
  const rawMain=initial.connected&&mixer.supports('/lr/mix/on')
   ?mixer.readParameter('/lr/mix/on').catch(()=>undefined):Promise.resolve(undefined);
- const reaper:Promise<ConcertCheck['reaper']>=desktop?desk.state(undefined,false,undefined,true).then(({bridge,tabs,transport})=>({
+ const reaper:Promise<ConcertCheck['reaper']>=desktopDesk?desktopDesk.state(undefined,false,undefined,true).then(({bridge,tabs,transport})=>({
   status:bridge,transport,tabs:tabs.map(({id,number,title,saved,current,fileKey})=>({id,number,title,saved,current,fileKey})),
  })).catch(()=>({status:'unknown',tabs:[]})):Promise.resolve({status:'unavailable',tabs:[]});
  const [value,reaperResult]=await Promise.all([rawMain,reaper]);

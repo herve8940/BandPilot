@@ -1,5 +1,6 @@
 import {McuMode,McuPanel} from './McuPanel';
 import {RadioLevel,RadioSettings} from './Wireless';
+import {isAndroid,showMidiControls} from '../platform';
 import {FineFaders} from '../xair/meter-preferences';
 import {DeskFinder,type DeskDestination} from './DeskFinder';
 import {GainFader,useGainFaders} from './GainFaders';
@@ -60,8 +61,9 @@ export function ExpertStudio({ canWrite, initialStrip, selectedChannel, onSelect
   const {ALL,MAIN,OUTPUTS,INPUTS,BUSES,FXSENDS,model}=useAirStrips();
   const [mcuMode,setMcuMode]=useState(false);
   const live = useLiveMixer();
+  const availableViews=VIEWS.filter(v=>(v.id!=='midi'||showMidiControls())&&(v.id!=='recording'||!isAndroid));
   const { values, set:setDirect, confirmed, online, message, messageKind, clearMessage } = live;
-  const [view, setView] = useState<View>(() => { try { return VIEWS.find(v=>v.id===localStorage.getItem("xr18-expert-view"))?.id || "channel"; } catch { return "channel"; } });
+  const [view, setView] = useState<View>(() => { try { return availableViews.find(v=>v.id===localStorage.getItem("xr18-expert-view"))?.id || "channel"; } catch { return "channel"; } });
   const [selectedId, setSelectedId] = useState(initialStrip ?? (selectedChannel ? `ch${selectedChannel}` : "ch1"));
   const [rehearsal, setRehearsal] = useState(false), [recoCount, setRecoCount] = useState(0), [notice, setNotice] = useState(""), [error, setError] = useState("");
   const spill=useGroupSpill(`${model.id}:${simulation}:${view}`);
@@ -86,7 +88,7 @@ export function ExpertStudio({ canWrite, initialStrip, selectedChannel, onSelect
   const set=setDirect;
   const strip = ALL.find(s => s.id === selectedId) ?? INPUTS[0]!;
   const go = (v: View) => { setView(v); bodyRef.current?.scrollTo({ top: 0, left: 0 }); try { localStorage.setItem("xr18-expert-view", v); } catch { /* convenience only */ } };
-  useEffect(()=>{const open=()=>go("midi");window.addEventListener("bandpilot-open-midi",open);return()=>window.removeEventListener("bandpilot-open-midi",open);},[]);
+  useEffect(()=>{const open=()=>showMidiControls()&&go("midi");window.addEventListener("bandpilot-open-midi",open);return()=>window.removeEventListener("bandpilot-open-midi",open);},[]);
   const select = (s: Strip) => { setSelectedId(s.id); if (s.kind === "ch") onSelectChannel?.(Number(s.short)); };
   const previousInput=useRef(selectedChannel);
   useEffect(() => {if(selectedChannel&&previousInput.current!==selectedChannel)setSelectedId(`ch${selectedChannel}`);previousInput.current=selectedChannel;}, [selectedChannel]);
@@ -117,7 +119,7 @@ export function ExpertStudio({ canWrite, initialStrip, selectedChannel, onSelect
     go("channel");
   };
   const destinations=():DeskDestination[]=>{
-    const views=VIEWS.map(v=>({id:v.id,label:tx(v.label),context:tx("Mode Expert"),terms:"",open:()=>go(v.id)}));
+    const views=availableViews.map(v=>({id:v.id,label:tx(v.label),context:tx("Mode Expert"),terms:"",open:()=>go(v.id)}));
     const ordered=[strip,...ALL.filter(s=>s.id!==strip.id)];
     return [...views,...ordered.flatMap(s=>{
       const name=stripName(s,values), channel=tx(s.short);
@@ -131,7 +133,7 @@ export function ExpertStudio({ canWrite, initialStrip, selectedChannel, onSelect
   return <McuMode.Provider value={mcuMode}><section className="xs2 xs3 xs-expert-desk" aria-label={tx("Mode Expert")}>
     <header className="xs2-head">
       <nav ref={tabsRef} className="xs2-tabs" aria-label={tx("Vues du mode Expert")}>
-        {VIEWS.map(v => <button key={v.id} type="button" className={view === v.id ? "on" : ""} aria-current={view === v.id ? "page" : undefined} onClick={() => go(v.id)}>
+        {availableViews.map(v => <button key={v.id} type="button" className={view === v.id ? "on" : ""} aria-current={view === v.id ? "page" : undefined} onClick={() => go(v.id)}>
           {tx(v.label)}{v.id === "analysis" && recoCount > 0 && <span className="xs2-badge">{tx(recoCount)}</span>}
         </button>)}
       </nav>
@@ -170,14 +172,14 @@ export function ExpertStudio({ canWrite, initialStrip, selectedChannel, onSelect
       {view === "fx" && <div className="xm xs2-legacy"><FxView {...props} /></div>}
       {view === "routing" && <RoutingPage {...props} />}
       {view === "analysis" && <AnalysisView values={values} rehearsal={rehearsal} canWrite={writable} onCount={setRecoCount} />}
-      {view === "recording" && <RecordingView />}
+      {!isAndroid&&view === "recording" && <RecordingView />}
       <ExpertViewLink view={view} channel={strip.kind==='ch'?Number(strip.short):selectedChannel??1} scope={`${model.id}:${simulation}`}
         onReceive={({view,channel},channelOnly)=>{
           if(channel>=1&&channel<=model.channels){setSelectedId(`ch${channel}`);onSelectChannel?.(channel);}
           if(!channelOnly)setView(view);
         }}/>
     </div>
-    {view !== "recording" && <RecordingDock open={() => go("recording")} />}
+    {!isAndroid&&view !== "recording" && <RecordingDock open={() => go("recording")} />}
   </section></McuMode.Provider>;
 }
 

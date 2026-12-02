@@ -12,14 +12,14 @@ const desk={state:async (...args:unknown[])=>{
 
 test('simulation is explicitly labelled, checks REAPER and shares only safe metadata',async()=>{
  const mixer=new XR18({mode:'simulation',model:'XR18',host:'127.0.0.1',port:10024,enableWrites:false});
- const read=await concertCheck(mixer,desk,()=>qr,true);
+ const read=await concertCheck(mixer,desk,()=>qr);
  assert.deepEqual(read.console,{mode:'simulation',model:'XR18',connected:true,main:'on',rehearsal:false});
  assert.deepEqual(read.reaper,{status:'ready',transport:'idle',tabs:[{id:'a',title:'Song',number:1,saved:true,current:true,fileKey:'file-key'}]});
  assert.deepEqual(read.returns,{status:'active',prepared:1,connected:2,localAddress:true});
  assert.doesNotMatch(JSON.stringify(read),/private|192\.168/);
  mixer.setMainOn(false);
  mixer.setRehearsal(true);
- const stopped=await concertCheck(mixer,desk,()=>({...qr,running:false}),false);
+ const stopped=await concertCheck(mixer,null,()=>({...qr,running:false}));
  assert.deepEqual(stopped.console,{mode:'simulation',model:'XR18',connected:true,main:'off',rehearsal:true});
  assert.deepEqual(stopped.returns,{status:'stopped',prepared:1,connected:0,localAddress:false});
  assert.deepEqual(stopped.reaper,{status:'unavailable',tabs:[]});
@@ -32,12 +32,12 @@ test('fresh readback verifies Main, disconnected or changed destinations do not 
   readParameter:async(address:string)=>{assert.equal(address,'/lr/mix/on');if(nestedRead)generation++;return value;}};
  const unavailable=()=>{throw Error('Do not inspect QR sharing for unsupported console');};
  const offline={state:async()=>({bridge:'offline' as const,tabs:[],transport:'idle' as const})};
- const snap=await concertCheck(mixer,offline,unavailable,true);
+ const snap=await concertCheck(mixer,offline,unavailable);
  assert.equal(snap.console.main,'off');
  assert.equal(snap.reaper.status,'offline');
  assert.equal(snap.returns.status,'unavailable');
  nestedRead=true;value=1;
- assert.equal((await concertCheck(mixer,offline,unavailable,true)).console.main,'unknown');
+ assert.equal((await concertCheck(mixer,offline,unavailable)).console.main,'unknown');
  live=false;nestedRead=false;
- assert.equal((await concertCheck(mixer,offline,unavailable,true)).console.main,'unknown');
+ assert.equal((await concertCheck(mixer,offline,unavailable)).console.main,'unknown');
 });

@@ -4,7 +4,7 @@ import {SongPdfDialog} from './SongPdfDialog';
 import {ActiveSetlist} from './ActiveSetlist';
 import {ContrastSwitch,FineFaders,useScreenContrast} from './xair/meter-preferences';
 import {ParameterLinksProvider,ParameterLinksBar} from './expert/parameter-links';
-import {isAndroid} from './platform';
+import {isAndroid,showMidiControls} from './platform';
 import {SupportButton,SupportCenter} from './SupportCenter';
 import {CommunityLink} from './CommunityLink';
 import {LanguageSettings} from "./LanguageSettings";
@@ -153,7 +153,7 @@ export default function App() {
   const [selected, setSelected] = useState(1);
   const [consoleMode, setConsoleModeState] = useState<"simple" | "expert">(storedMode);
   useEffect(()=>{if(entryStrip&&consoleMode==="expert")setEntryStrip(undefined);},[entryStrip,consoleMode]);
-  const openMidi=()=>{try{localStorage.setItem('xr18-expert-view','midi');}catch{}setPage('console');setTab('mixer');setConsoleMode('expert');window.dispatchEvent(new Event('bandpilot-open-midi'));};
+  const openMidi=()=>{if(!showMidiControls())return;try{localStorage.setItem('xr18-expert-view','midi');}catch{}setPage('console');setTab('mixer');setConsoleMode('expert');window.dispatchEvent(new Event('bandpilot-open-midi'));};
   useEffect(()=>{window.addEventListener('xr18-open-midi',openMidi);return()=>window.removeEventListener('xr18-open-midi',openMidi);},[]);
   const [expertTab, setExpertTab] = useState<"mixer" | "eq" | "comp" | "gate" | "sends" | "input">("mixer");
   const setConsoleMode = (mode: "simple" | "expert") => { setConsoleModeState(mode); try { localStorage.setItem("xr18-console-mode", mode); } catch { /* per-viewer convenience */ } };
@@ -471,7 +471,7 @@ export default function App() {
     } catch (e) { setNotice((e as Error).message); }
   };
   const model=status.profile??DEFAULT_MIXER;
-  const midiShortcut = <button type="button" className="btn ghost open-midi" onClick={openMidi} title={tx("Ouvrir les contrôleurs MIDI")} disabled={model.family!=="xair"}>MIDI</button>;
+  const midiShortcut = showMidiControls()&&<button type="button" className="btn ghost open-midi" onClick={openMidi} title={tx("Ouvrir les contrôleurs MIDI")} disabled={model.family!=="xair"}>MIDI</button>;
   const sceneShortcut = <button type="button" className="btn ghost" onClick={()=>setPage("scenes")} title={tx("Sauvegarder ou rappeler une scène")}><Save size={16}/><span>{tx("Scènes")}</span></button>;
   const blankSceneActions = <>{lastBackup&&<button className="blank-btn" disabled={!canWrite||blankBusy} onClick={()=>void undoBlank()} title={tx("Annuler la remise à zéro")}><Undo2 size={15}/>{tx(" Revenir à avant")}</button>}<button className="blank-btn" disabled={!canWrite||blankBusy} onClick={()=>void startBlank()} title={tx("Remettre toute la console à neutre (sans toucher au 48 V, aux gains ni au routage)")}><Eraser size={15}/> {tx(blankBusy&&!blankPlan?"Lecture de la console…":"Partir d’une scène vierge")}</button></>;
   const consoleTools = <details name="bp-toolbar-menu" className="console-tools" {...toolbarDisclosure}><summary aria-label={tx("Outils de console")} title={tx("Préréglages, routage et scène vierge")}>{tx("⚙ Outils")}</summary><div className="studio-tabs">{TABS.map(t=><button key={t.id} className={tab===t.id?"active":""} onClick={e=>{setTab(t.id);e.currentTarget.closest("details")?.removeAttribute("open");}}>{tx(t.name)}</button>)}<span className="tabs-spacer"/>{blankSceneActions}</div></details>;

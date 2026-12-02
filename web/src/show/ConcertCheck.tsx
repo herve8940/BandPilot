@@ -23,7 +23,7 @@ function linked(song:ConcertSong,tabs:ConcertCheck['reaper']['tabs']){
  return files===1?'open':files>1?'ambiguous':'closed';
 }
 
-export function ConcertCheckPanel({entries,hidden=false}:{entries:readonly {song:ConcertSong}[];hidden?:boolean}){
+export function ConcertCheckPanel({entries,hidden=false,desktop=true}:{entries:readonly {song:ConcertSong}[];hidden?:boolean;desktop?:boolean}){
  const [result,setResult]=useState<ConcertCheck|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(false);
  const pending=useRef<AbortController|null>(null);
@@ -39,7 +39,7 @@ export function ConcertCheckPanel({entries,hidden=false}:{entries:readonly {song
  }
  if(hidden)return null;
  const tab=result?.reaper.tabs.find(t=>t.current);
- const ready=result?.reaper.status==='ready';
+ const ready=desktop&&result?.reaper.status==='ready';
  const issues=result&&ready?entries.flatMap(({song},index)=>{
   if(!song.projectId&&!song.fileKey)return [];
   const status=linked(song,result.reaper.tabs);
@@ -59,13 +59,13 @@ export function ConcertCheckPanel({entries,hidden=false}:{entries:readonly {song
      <dd>{tx(result.console.main==='unknown'?'Main stéréo : état non vérifié':result.console.main==='on'?'Main stéréo ouvert':'Main stéréo coupé')}{result.console.main!=='unknown'&&result.console.mode==='simulation'?' · '+tx('Simulation'):''}</dd>
      {result.console.rehearsal&&<dd>{tx('Mode Répétition actif')}</dd>}
     </div>
-    <div><dt>{tx('REAPER')}</dt><dd>{tx(reaperMessage[result.reaper.status])}</dd>
+    <div><dt>{tx('REAPER')}</dt><dd>{tx(reaperMessage[desktop?result.reaper.status:'unavailable'])}</dd>
      {ready&&<><dd>{tx('Onglets ouverts')} : {result.reaper.tabs.length}</dd><dd>{tab?<>{tx('Projet actif')} : <strong>{tab.number} · {tab.title||tx('Sans titre')}</strong>{!tab.saved?' · '+tx('Projet non enregistré'):''}</>:tx('Aucun onglet actif')}</dd></>}
      {ready&&result.reaper.transport&&result.reaper.transport!=='idle'&&<dd>{tx('Un transport est déjà actif dans REAPER.')}</dd>}
     </div>
     <div><dt>{tx('Setlist active')}</dt><dd>{entries.length?tx('Morceaux dans la setlist')+' : '+entries.length:tx('La setlist active est vide.')}</dd>
      {issues.length>0&&<dd>{tx('Onglets à vérifier dans REAPER')} : <ul>{issues.map(({title,index,status})=><li key={index}>{title} · {tx(status==='closed'?'Onglet fermé':'Plusieurs onglets correspondent au projet')}</li>)}</ul></dd>}
-     {manual>0&&<dd>{tx('Morceaux sans projet REAPER lié')} : {manual}</dd>}
+     {desktop&&manual>0&&<dd>{tx('Morceaux sans projet REAPER lié')} : {manual}</dd>}
     </div>
     <div><dt>{tx('Retours et QR')}</dt><dd>{tx(returnsMessage[result.returns.status])}</dd>
      {result.returns.status!=='unavailable'&&<dd>{tx('Retours préparés')} : {result.returns.prepared}</dd>}

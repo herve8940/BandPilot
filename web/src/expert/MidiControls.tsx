@@ -1,4 +1,5 @@
 import {McuMode} from './McuPanel';
+import {showMidiControls} from '../platform';
 import {useContext,useEffect,useRef,useState} from 'react';
 import {useMixerModel} from '../MixerModel';
 import {tx} from '../i18n';
@@ -11,7 +12,7 @@ const bridge=()=> (window as Window&{bandpilotControllerMappings?:Bridge}).bandp
 const key='bandpilot-midi-mappings-v1';
 function read(){try{return bridge()?.get()??JSON.parse(localStorage.getItem(key)||'{}');}catch{return {};}}
 type Props={values:Values;set:SetFn;canWrite:boolean;openInitially?:boolean;mode?:'real'|'simulation'};
-export function MidiControls(props:Props){const model=useMixerModel(),mcu=useContext(McuMode);return mcu?null:<MidiEditor key={model.id} {...props}/>;}
+export function MidiControls(props:Props){const model=useMixerModel(),mcu=useContext(McuMode);return mcu||!showMidiControls()?null:<MidiEditor key={model.id} {...props}/>;}
 function MidiEditor({values,set,canWrite,openInitially=false,mode='real'}:Props){
  const model=useMixerModel(),targets=midiTargets(model);
  const [bindings,setBindings]=useState<MidiBinding[]>(()=>{try{return validMidiBindings(read()[model.id]??[],model);}catch{return [];}});

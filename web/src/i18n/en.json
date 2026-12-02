@@ -4131,5 +4131,8 @@
   "Confirmer la modification de cet envoi ?": "Confirm changing this send?",
   "En attente d’une valeur de la console": "Waiting for a value from the mixer",
   "Envoi activé": "Send enabled",
-  "Matrice": "Matrix"
+  "Matrice": "Matrix",
+  "Dans Répertoire, ajoute manuellement tes morceaux à la setlist, choisis leur ordre et joins les fiches PDF si besoin.": "In Repertoire, add your songs to the setlist manually, choose their order and attach PDF sheets if needed.",
+  "Sur Android, le concert suit la setlist et les fiches PDF sans piloter le son. REAPER et l’Atelier du son nécessitent BandPilot sur ordinateur.": "On Android, Concert follows the setlist and PDF sheets without controlling audio. REAPER and the Sound Workshop require BandPilot on a computer.",
+  "Sur Android, importe un fichier de mesure. Pour une mesure directe au micro, utilise BandPilot sur ordinateur.": "On Android, import a measurement file. To measure directly with a microphone, use BandPilot on a computer."
 }
