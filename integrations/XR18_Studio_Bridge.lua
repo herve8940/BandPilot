@@ -240,6 +240,7 @@ for _,name in ipairs({"goto_pos","set_loop","track_mute","select_take","apply_pr
 end
 function H.rehearsal_state(a) load_rehearsal(); return H.rehearsal_state(a) end
 function H.rehearsal_command(a) load_rehearsal(); return H.rehearsal_command(a) end
+function H.rehearsal_preflight() load_rehearsal(); return H.rehearsal_preflight() end
 function H.rehearsal_sheet_clock(a) load_rehearsal(); return H.rehearsal_sheet_clock(a) end
 function H.rehearsal_peaks(a) load_rehearsal(); return H.rehearsal_peaks(a) end
 
@@ -271,7 +272,7 @@ local WAKE = DIR .. SEP .. "requests.ready"
 local function loop()
   local now = r.time_precise()
   if rehearsal then pcall(rehearsal.tick) end
-  if now - beat > 2 then beat = now; pcall(write_atomic, BEAT, "BandPilotBridge/2\n" .. VERSION .. "\n" .. tostring(os.time()) .. "\nrehearsal-tabs/2\nrehearsal-tabs/3\nrehearsal-tabs/4\nrehearsal-tabs/5\nrehearsal-tabs/6\nrehearsal-tabs/7\nrehearsal-tabs/8\nrehearsal-tabs/9\nrehearsal-tabs/10") end
+  if now - beat > 2 then beat = now; pcall(write_atomic, BEAT, "BandPilotBridge/2\n" .. VERSION .. "\n" .. tostring(os.time()) .. "\nrehearsal-tabs/2\nrehearsal-tabs/3\nrehearsal-tabs/4\nrehearsal-tabs/5\nrehearsal-tabs/6\nrehearsal-tabs/7\nrehearsal-tabs/8\nrehearsal-tabs/9\nrehearsal-tabs/10\nrehearsal-preflight/1") end
   pcall(process_request, REQ, RES) -- compatibility with previously installed BandPilot versions
   -- REAPER caches directory listings. A request signals after its atomic rename;
   -- older clients and missed signals are picked up by the periodic scan.

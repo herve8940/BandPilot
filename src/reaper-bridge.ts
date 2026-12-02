@@ -6,7 +6,7 @@ import {homedir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import type {Transport} from './reaper.js';
-import {REHEARSAL_BRIDGE} from '../shared/rehearsal-desk.js';
+import {REHEARSAL_BRIDGE,REHEARSAL_PREFLIGHT} from '../shared/rehearsal-desk.js';
 
 export type Take={valid?:boolean;index:number;name:string;file:string;active:boolean};
 export type Item={pos:number;length:number;takes:Take[]};
@@ -44,20 +44,22 @@ export class ReaperBridge{
  private reads=new Map<string,Promise<unknown>>();
  constructor(private resources=reaperResources(),private timeoutMs=3000){}
  private get dir(){return join(this.resources,'XR18Studio');}
- supportsRehearsal(){
-  try{return readFileSync(join(this.dir,'heartbeat.txt'),'utf8').split(/\r?\n/).slice(3).includes(REHEARSAL_BRIDGE);}catch{return false;}
+ private supports(capability:string){
+  try{return readFileSync(join(this.dir,'heartbeat.txt'),'utf8').split(/\r?\n/).slice(3).includes(capability);}catch{return false;}
  }
+ supportsRehearsal(){return this.supports(REHEARSAL_BRIDGE);}
+ supportsPreflight(){return this.supports(REHEARSAL_PREFLIGHT);}
  installed(){return existsSync(join(this.resources,'Scripts','XR18 Studio','XR18_Studio_Bridge.lua'));}
  alive(){
   try{return Date.now()-statSync(join(this.dir,'heartbeat.txt')).mtimeMs<8000;}catch{return false;}
  }
  async call<T=unknown>(cmd:string,args:object={}):Promise<T>{
   // Polling and waveform requests must never build an unbounded queue ahead of Rec/Stop.
-  const read=((cmd==='state'||cmd==='transport')&&Object.keys(args).length===0)||cmd==='rehearsal_state'||cmd==='rehearsal_sheet_clock';
+  const read=((cmd==='state'||cmd==='transport')&&Object.keys(args).length===0)||cmd==='rehearsal_state'||cmd==='rehearsal_sheet_clock'||cmd==='rehearsal_preflight';
   const readKey=cmd==='rehearsal_state'?cmd+JSON.stringify(args):cmd;
   if(read&&this.reads.has(readKey))return this.reads.get(readKey) as Promise<T>;
   const next=new Promise<T>((resolve,reject)=>{
-   this.queue.push({priority:(cmd==='peaks'||cmd==='rehearsal_peaks'||cmd==='workshop_measure'||cmd==='workshop_measure_batch')?3:cmd==='state'||cmd==='rehearsal_state'||cmd==='rehearsal_sheet_clock'?2:read?1:0,run:async()=>{
+   this.queue.push({priority:(cmd==='peaks'||cmd==='rehearsal_peaks'||cmd==='workshop_measure'||cmd==='workshop_measure_batch')?3:cmd==='state'||cmd==='rehearsal_state'||cmd==='rehearsal_sheet_clock'||cmd==='rehearsal_preflight'?2:read?1:0,run:async()=>{
     try{resolve(await this.exchange<T>(cmd,args));}catch(e){reject(e);}
    }});
   });
@@ -104,7 +106,7 @@ export class ReaperBridge{
   const line='dofile(reaper.GetResourcePath() .. "/Scripts/XR18 Studio/XR18_Studio_Bridge.lua") -- XR18 Studio';
   const current=existsSync(startup)?await readFile(startup,'utf8'):'';
   if(!current.includes('XR18_Studio_Bridge.lua'))await appendFile(startup,(current&&!current.endsWith('\n')?'\n':'')+line+'\n');
-  return {installed:true,restartNeeded:!this.alive()||!this.supportsRehearsal()};
+  return {installed:true,restartNeeded:!this.alive()||!this.supportsRehearsal()||!this.supportsPreflight()};
  }
 }
 export function defaultScript(){

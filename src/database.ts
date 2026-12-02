@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 
 import type {RehearsalTab} from '../shared/rehearsal-desk.js';
 
-export interface Song { id:string; title:string; artist:string; bpm:number|null; createdAt:string; hasPdf?:boolean;projectId?:string;fileKey?:string }
+export interface Song { id:string; title:string; artist:string; bpm:number|null; createdAt:string; hasPdf?:boolean;projectId?:string;fileKey?:string;projectFolder?:string }
 export interface Rehearsal { id:string; title:string; startsAt:string; notes:string; createdAt:string }
 export interface EarProfile {id:string;musician:string;bus:number;levels:number[];createdAt:string;updatedAt:string}
 export interface Setlist { id:string; name:string; songIds:string[]; createdAt:string }
@@ -24,7 +24,7 @@ export class StudioDatabase {
   this.db.pragma("foreign_keys = ON");
   this.db.exec(`
    CREATE TABLE IF NOT EXISTS songs(id TEXT PRIMARY KEY,title TEXT NOT NULL,artist TEXT NOT NULL DEFAULT '',bpm INTEGER NOT NULL,created_at TEXT NOT NULL);
-   CREATE TABLE IF NOT EXISTS song_projects(song_id TEXT PRIMARY KEY REFERENCES songs(id) ON DELETE CASCADE,project_id TEXT UNIQUE NOT NULL,file_key TEXT UNIQUE);
+   CREATE TABLE IF NOT EXISTS song_projects(song_id TEXT PRIMARY KEY REFERENCES songs(id) ON DELETE CASCADE,project_id TEXT UNIQUE NOT NULL,file_key TEXT UNIQUE,project_folder TEXT);
    CREATE TABLE IF NOT EXISTS song_pdfs(song_id TEXT PRIMARY KEY REFERENCES songs(id) ON DELETE CASCADE,file_id TEXT NOT NULL);
    CREATE TABLE IF NOT EXISTS rehearsals(id TEXT PRIMARY KEY,title TEXT NOT NULL,starts_at TEXT NOT NULL,notes TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL);
    CREATE TABLE IF NOT EXISTS setlists(id TEXT PRIMARY KEY,name TEXT NOT NULL,created_at TEXT NOT NULL);
@@ -32,18 +32,20 @@ export class StudioDatabase {
    CREATE TABLE IF NOT EXISTS setlist_items(setlist_id TEXT NOT NULL REFERENCES setlists(id) ON DELETE CASCADE,song_id TEXT NOT NULL REFERENCES songs(id) ON DELETE CASCADE,position INTEGER NOT NULL,PRIMARY KEY(setlist_id,position));
    CREATE TABLE IF NOT EXISTS workspace_draft(id INTEGER PRIMARY KEY CHECK(id=1),data TEXT NOT NULL);
   `);
+  const projectColumns=this.db.pragma("table_info(song_projects)") as {name:string}[];
+  if(!projectColumns.some(({name})=>name==="project_folder"))this.db.exec("ALTER TABLE song_projects ADD COLUMN project_folder TEXT");
  }
  listSongs():Song[]{
-  const rows=this.db.prepare(`SELECT s.id,s.title,s.artist,NULLIF(s.bpm,0) AS bpm,s.created_at AS createdAt,p.song_id AS attached,r.project_id AS projectId,r.file_key AS fileKey
+  const rows=this.db.prepare(`SELECT s.id,s.title,s.artist,NULLIF(s.bpm,0) AS bpm,s.created_at AS createdAt,p.song_id AS attached,r.project_id AS projectId,r.file_key AS fileKey,r.project_folder AS projectFolder
    FROM songs s LEFT JOIN song_pdfs p ON p.song_id=s.id LEFT JOIN song_projects r ON r.song_id=s.id ORDER BY s.created_at DESC`).all() as (Song & {attached:string|null})[];
-  return rows.map(({attached,projectId,fileKey,...song})=>({...song,...(attached&&{hasPdf:true}),...(projectId&&{projectId}),...(fileKey&&{fileKey})}));
+  return rows.map(({attached,projectId,fileKey,projectFolder,...song})=>({...song,...(attached&&{hasPdf:true}),...(projectId&&{projectId}),...(fileKey&&{fileKey}),...(projectFolder&&{projectFolder})}));
  }
  importOpenProjects(ids:unknown,tabs:RehearsalTab[]){
   if(!Array.isArray(ids)||!ids.length||ids.length>100||new Set(ids).size!==ids.length)throw Error('Sélection de projets invalide.');
   const normalize=(value:string)=>value.normalize('NFC').trim().toLowerCase();
   return this.db.transaction(()=>{
    const songs=this.listSongs();
-   const link=this.db.prepare('INSERT INTO song_projects VALUES(?,?,?) ON CONFLICT(song_id) DO UPDATE SET project_id=excluded.project_id,file_key=COALESCE(excluded.file_key,song_projects.file_key)');
+   const link=this.db.prepare('INSERT INTO song_projects(song_id,project_id,file_key,project_folder) VALUES(?,?,?,?) ON CONFLICT(song_id) DO UPDATE SET project_id=excluded.project_id,file_key=COALESCE(excluded.file_key,song_projects.file_key),project_folder=COALESCE(excluded.project_folder,song_projects.project_folder)');
    return ids.map(id=>{
     const tab=tabs.find(t=>t.id===id);
     if(!tab)throw Error('Un projet a été fermé. Relis les onglets de Répéter.');
@@ -54,7 +56,7 @@ export class StudioDatabase {
      if(matches.length===1&&tabs.filter(t=>normalize(t.title)===normalize(title)).length===1)song=matches[0];
     }
     if(!song){song=this.insertSong(title,"",null);songs.push(song);}
-    link.run(song.id,id,tab.fileKey??null);
+    link.run(song.id,id,tab.fileKey??null,tab.projectFolder??null);
     song.projectId=id;
     if(tab.fileKey)song.fileKey=tab.fileKey;
     return song.id;
