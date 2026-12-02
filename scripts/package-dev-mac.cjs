@@ -12,7 +12,7 @@ const packagedSQLite=path.join(app,'Contents/Resources/app.asar.unpacked/node_mo
 const verifySQLite=target=>run(electron,['-e',"const Database=require(process.argv[1]); const db=new Database(':memory:'); if(db.prepare('SELECT 42 AS answer').get().answer!==42)throw Error('SQLite check failed');db.close(); console.log('SQLite verified for Electron ABI '+process.versions.modules);",target],{...process.env,ELECTRON_RUN_AS_NODE:'1'});
 run('npm',['run','build:all']);
 verifySQLite(path.join(root,'node_modules/better-sqlite3'));
-run(path.join(root,'node_modules/.bin/electron-builder'),['--mac',`--${process.arch}`,'--dir','--publish','never','--config.appId=be.bandpilot.dev','--config.productName=BandPilot DEV',`--config.directories.output=${output}`]);
+run(path.join(root,'node_modules/.bin/electron-builder'),['--mac',`--${process.arch}`,'--dir','--publish','never','--config.appId=be.bandpilot.dev','--config.extraMetadata.bandpilotChannel=local-dev','--config.productName=BandPilot DEV',`--config.directories.output=${output}`]);
 verifySQLite(packagedSQLite);
 run(process.execPath,['-e',"const Database=require('better-sqlite3');new Database(':memory:').close();console.log('Editable project verified for Node ABI '+process.versions.modules);"]);
 run('/usr/bin/codesign',['--verify','--deep','--strict',app]);

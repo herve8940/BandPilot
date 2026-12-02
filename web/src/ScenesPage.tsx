@@ -1,3 +1,4 @@
+import {useMixerModel} from './MixerModel';
 import {PortableScenesPanel} from './PortableScenesPanel';
 import {OutputProtectionsPanel} from './OutputProtectionsPanel';
 import {OutputSceneRecallPanel} from './OutputSceneRecallPanel';
@@ -29,13 +30,15 @@ const isAuto = (e: Entry) => ['parameter-backup','fx-backup','scene-recall-backu
 const KIND_LABEL: Record<string, string> = { scene: "Scène complète", "native-scene": "Fichier .scn", "parameter-backup": "Sauvegarde automatique", 'fx-backup':'Sauvegarde FX', 'output-recall-backup':'Sauvegarde des sorties et FX','scene-recall-backup':'Sauvegarde du rappel sélectif','channel-operation-backup':'Sauvegarde des entrées','mix-preparation-backup':'Sauvegarde de préparation du mix','portable-scene-backup':'Sauvegarde du rappel portable' };
 
 export function ScenesPage({ mode, canWrite, blankActions, blankBackup }: { mode: "real" | "simulation"; canWrite: boolean; blankActions?:ReactNode; blankBackup?:string|null }) {
-  const [section,setSection]=useState("scenes");
+  const model=useMixerModel(), portableOnly=model.family==='x32';
+  const [section,setSection]=useState(portableOnly?'portable':'scenes');
   const [outputBackup,setOutputBackup]=useState<Entry|null>(null);
   const [selective,setSelective]=useState<Entry|null>(null);
   const fileInput=useRef<HTMLInputElement>(null);
   const [admin, setAdmin] = useState(false);
   useEffect(() => { void api<{ user: { role: string } | null }>("/api/auth").then(a => setAdmin(a.user?.role === "admin")).catch(() => undefined); }, []);
   const [entries, setEntries] = useState<Entry[]>([]), [name, setName] = useState(""), [busy, setBusy] = useState(""), [message, setMessage] = useState(""), [error, setError] = useState("");
+  const [lastPresetBackup,setLastPresetBackup]=useState('');
   const [pending, setPending] = useState<Pending | null>(null), [applying, setApplying] = useState(false);
   const [group,setGroup]=useState(""),[sheetScene,setSheetScene]=useState(""),[sheetNotes,setSheetNotes]=useState("");
   const refresh = async () => setEntries(await api<Entry[]>("/api/library"));
@@ -48,7 +51,7 @@ export function ScenesPage({ mode, canWrite, blankActions, blankBackup }: { mode
   };
 
   const scenes = entries.filter(e => ["scene", "native-scene"].includes(e.kind) && !isAuto(e));
-  const autos = entries.filter(isAuto).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const autos = entries.filter(e=>isAuto(e)&&(!portableOnly||(e.kind==='portable-scene-backup'||e.kind==='output-recall-backup')&&(e.data as {model?:string})?.model===model.id)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   /** Build the "check before" window for any kind of saved state. */
   const recall = (e: Entry,slot?:number) => run(`recall-${e.id}`, async () => {
@@ -101,13 +104,13 @@ export function ScenesPage({ mode, canWrite, blankActions, blankBackup }: { mode
   };
   const remove = (e: Entry) => { if (confirm(tx(`Supprimer « ${e.name} » ?`))) void run(`del-${e.id}`, async () => { await api(`/api/library/${e.id}`, "DELETE"); }); };
   const removeOldAutos = () => { const old = autos.slice(10); if (old.length && confirm(tx(`Supprimer les ${old.length} sauvegardes automatiques les plus anciennes ? Les 10 plus récentes sont gardées.`))) void run("clean", async () => { for (const e of old) await api(`/api/library/${e.id}`, "DELETE"); return `${old.length} anciennes sauvegardes supprimées.`; }); };
-  const download = (e: Entry) => { void run('export',async()=>{
+  const download = (e: Entry, chnSide?:'left'|'right'|'original') => { void run('export',async()=>{
     const native = e.kind === "native-scene";
-    const content=native ? String(e.data) : JSON.stringify(e.kind==='fx-backup'?{...e,kind:'fx'}:e, null, 2);
-    const filename=e.name.replace(/[^\p{L}\p{N}_-]/gu, "_") + (native ? ".scn" : ".json");
+    const content=chnSide ? (await api<{content:string}>('/api/library/'+e.id+'/chn/'+chnSide)).content : native ? String(e.data) : JSON.stringify({id:e.id,name:e.name,kind:e.kind==='fx-backup'?'fx':e.kind,createdAt:e.createdAt,data:e.data}, null, 2);
+    const filename=e.name.replace(/[^\p{L}\p{N}_-]/gu, "_") + (chnSide==='original'?'_original.chn':chnSide ? ((e.data as ChannelPreset).version===2 ? (chnSide==='right'?'_R':'_L') : '')+".chn" : native ? ".scn" : ".json");
     const desktop=(window as unknown as {bandpilotFiles?:{save:(input:{filename:string;content:string})=>Promise<{saved?:boolean;cancelled?:boolean;error?:string}>}}).bandpilotFiles;
     if(desktop){const result=await desktop.save({filename,content});if(result.error)throw Error(result.error);return result.saved?'Fichier exporté.':undefined;}
-    const blob = new Blob([content], { type: native ? "text/plain" : "application/json" });
+    const blob = new Blob([content], { type: native || chnSide ? "text/plain" : "application/json" });
     const url = URL.createObjectURL(blob), a = document.createElement("a");
     a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     return 'Export lancé dans les téléchargements.';
@@ -116,7 +119,13 @@ export function ScenesPage({ mode, canWrite, blankActions, blankBackup }: { mode
     if (file.size > 900000) throw Error("Fichier trop volumineux");
     const text = await file.text();
     const parsed=parseLibraryFile(file.name,text);
-    await api('/api/library','POST',parsed);
+    if(portableOnly&&parsed.kind!=='portable-scene')throw Error('Choisis une scène portable BandPilot.');
+    const imported=await api('/api/library','POST',parsed);
+    if(['room-profile','native-channel','channel-kit','channel-preset'].includes(parsed.kind))setSection('presets');
+    if(parsed.kind==='native-channel'){
+     if(imported.omitted?.length)return tx('Fichier original conservé. Blocs à sidechain externe exclus du rappel')+' · '+imported.omitted.map((s:string)=>tx(s==='gate'?'Gate / expandeur':'Compresseur')).join(', ');
+     return 'Fichier original conservé. Le rappel applique uniquement les traitements sélectionnés.';
+    }
     if(parsed.kind==='portable-scene')setSection('portable');
     return 'Import terminé dans ta bibliothèque. Aucun réglage envoyé à la console.';
   });
@@ -124,7 +133,7 @@ export function ScenesPage({ mode, canWrite, blankActions, blankBackup }: { mode
     const p=await api<{token:string;changes:Change[]}>(`/api/library/${e.id}/preview`,'POST',{channel,sections});
     if(!p.token)return 'Rien ne change dans la sélection. Aucun réglage envoyé.';
     const stereo=(e.data as ChannelPreset).version===2;
-    setPending({plan:{...p,title:`Rappeler « ${e.name} »`,explanation:tx(stereo?'Seuls les traitements cochés seront appliqués aux deux entrées.':'Seuls les traitements cochés seront appliqués au canal choisi.'),inputs:[stereo?`${tx('Paire stéréo')} ${channel}–${channel+1}`:`${tx('Canal')} ${channel}`]},apply:async()=>{await api(`/api/library/${e.id}/apply`,'POST',{token:p.token,confirm:true});return 'Preset appliqué. Les réglages précédents sont dans les sauvegardes automatiques.';}});
+    setPending({plan:{...p,title:`Rappeler « ${e.name} »`,explanation:tx(stereo?'Seuls les traitements cochés seront appliqués aux deux entrées.':'Seuls les traitements cochés seront appliqués au canal choisi.'),inputs:[stereo?`${tx('Paire stéréo')} ${channel}–${channel+1}`:`${tx('Canal')} ${channel}`]},apply:async()=>{const result=await api(`/api/library/${e.id}/apply`,'POST',{token:p.token,confirm:true});setLastPresetBackup(result.backupId);if(result.ok===false)return 'Rappel envoyé, mais certaines valeurs relues diffèrent : vérifie la console.';return 'Preset appliqué. Les réglages précédents sont dans les sauvegardes automatiques.';}});
   });};
 
   const row = (e: Entry) => <div key={e.id} className="scene-row">
@@ -140,14 +149,14 @@ export function ScenesPage({ mode, canWrite, blankActions, blankBackup }: { mode
   return <section className="studio-panel pad studio-control scenes-page">
     <header className="library-header">
       <div className="library-title"><span className="library-emblem"><Layers size={26}/></span><div><h2>{tx("Scènes et presets")}</h2><p>{tx('Une balance complète ou le son d’un instrument, à retrouver au bon moment.')}</p></div></div>
-      {admin&&<div className="scene-import-toolbar"><button type="button" disabled={!!busy||applying} onClick={()=>fileInput.current?.click()}><Upload size={17}/>{tx('Importer une scène ou un preset')}</button><input ref={fileInput} type="file" hidden aria-label={tx('Importer une scène ou un preset')} disabled={!!busy} accept=".json,.scn" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void importFile(file);}}/><small>.json · .scn</small></div>}
+      {admin&&<div className="scene-import-toolbar"><button type="button" disabled={!!busy||applying} onClick={()=>fileInput.current?.click()}><Upload size={17}/>{tx('Importer une scène ou un preset')}</button><input ref={fileInput} type="file" hidden aria-label={tx('Importer une scène ou un preset')} disabled={!!busy} accept={portableOnly?".json":".json,.scn,.chn"} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void importFile(file);}}/><small>.json · .scn · .chn</small></div>}
     </header>
     <nav className="library-nav" aria-label={tx('Bibliothèque de réglages')}>
-      {[{id:'scenes',label:'Scènes complètes',count:scenes.length,Icon:Layers},{id:'portable',label:'Scènes portables',count:entries.filter(e=>e.kind==='portable-scene').length,Icon:Layers},{id:'presets',label:'Presets par piste',count:entries.filter(e=>['channel-preset','fx'].includes(e.kind)).length,Icon:SlidersHorizontal},{id:'sheets',label:'Fiches de balance',count:entries.filter(e=>e.kind==='balance-sheet').length,Icon:ClipboardList},{id:'history',label:'Historique',count:autos.length,Icon:History}].map(({id,label,count,Icon})=><button key={id} type="button" aria-pressed={section===id} onClick={()=>setSection(id)}><Icon size={18}/><span>{tx(label)}</span><small>{count}</small></button>)}
+      {[{id:'scenes',label:'Scènes complètes',count:scenes.length,Icon:Layers},{id:'portable',label:'Scènes portables',count:entries.filter(e=>e.kind==='portable-scene').length,Icon:Layers},{id:'presets',label:'Presets par piste',count:entries.filter(e=>['room-profile','channel-kit','channel-preset','fx'].includes(e.kind)).length,Icon:SlidersHorizontal},{id:'sheets',label:'Fiches de balance',count:entries.filter(e=>e.kind==='balance-sheet').length,Icon:ClipboardList},{id:'history',label:'Historique',count:autos.length,Icon:History}].filter(item=>!portableOnly||['portable','history'].includes(item.id)).map(({id,label,count,Icon})=><button key={id} type="button" aria-pressed={section===id} onClick={()=>setSection(id)}><Icon size={18}/><span>{tx(label)}</span><small>{count}</small></button>)}
     </nav>
     {(message || error) && <p className={error ? "scene-msg error" : "scene-msg"} role={error ? "alert" : "status"}>{tx(error || message)}</p>}
     {error&&/partiel/.test(error)&&autos.length>0&&<button type="button" onClick={()=>setSection('history')}><History size={16}/>{tx('Voir les sauvegardes automatiques')}</button>}
-    <div hidden={section!=='scenes'} className="library-section">
+    {!portableOnly&&<div hidden={section!=='scenes'} className="library-section">
     {admin && blankActions && <fieldset className="scene-actions scene-blank-actions" aria-label={tx('Partir d’une scène vierge')} disabled={!!busy || applying || !!pending || !canWrite}>{blankActions}</fieldset>}
     {admin&&<SceneProtectionsPanel disabled={!!busy||applying} onSaved={()=>{setPending(null);}}/>}
     {admin&&<OutputProtectionsPanel/>}
@@ -166,15 +175,19 @@ export function ScenesPage({ mode, canWrite, blankActions, blankBackup }: { mode
     </div>
     <div className="library-section-heading"><h3>{tx('Tes scènes (')}{scenes.length})</h3></div>
     {scenes.length ? <div className="scene-list">{scenes.map(row)}</div> : <p className="library-empty">{tx("Aucune scène pour l’instant. Donne un nom ci-dessus et sauvegarde l’état actuel de la console.")}</p>}
-    </div>
-    {section==='portable'&&<PortableScenesPanel key={mode} entries={entries.filter(e=>e.kind==='portable-scene')}
+    </div>}
+    {section==='portable'&&<PortableScenesPanel onUpdated={refresh} key={mode} entries={entries.filter(e=>e.kind==='portable-scene')}
       sources={scenes.filter(e=>e.kind==='native-scene'||(e.data as {version?:number}).version===2)}
       admin={admin} busy={!!busy||applying} canWrite={canWrite} run={run} onExport={download} onRemove={remove}
       onPreview={(e,plan)=>setPending({plan,apply:async()=>{
         await api(`/api/library/${e.id}/apply`,'POST',{token:plan.token,confirm:true});
         return 'Sélection appliquée. Les réglages précédents sont dans l’historique.';
       }})}/>}
-    <div hidden={section!=='presets'} className="library-section"><ChannelPresetsPanel entries={entries} admin={admin} busy={!!busy||applying} canWrite={canWrite} run={run} onRecall={recallPreset} onRecallFx={(e,slot)=>void recall(e,slot)} onExport={download} onRemove={remove}/></div>
+    {!portableOnly&&<div hidden={section!=='presets'} className="library-section">{lastPresetBackup&&entries.some(e=>e.id===lastPresetBackup)&&<button type="button" disabled={!canWrite||!!busy||applying} onClick={()=>void recall(entries.find(e=>e.id===lastPresetBackup)!)}>{tx('Revenir au réglage précédent')}</button>}<ChannelPresetsPanel entries={entries} admin={admin} busy={!!busy||applying} canWrite={canWrite} run={run} onKitPreview={plan=>setPending({plan,apply:async()=>{
+       const result=await api('/api/library/kit/apply','POST',{token:plan.token,confirm:true});
+       setLastPresetBackup(result.backupId);
+       return result.ok===false?'Rappel envoyé, mais certaines valeurs relues diffèrent : vérifie la console.':'Preset appliqué. Les réglages précédents sont dans les sauvegardes automatiques.';
+      }})} onRecall={recallPreset} onRecallFx={(e,slot)=>void recall(e,slot)} onExport={download} onRemove={remove}/></div>}
     <div hidden={section!=='sheets'} className="library-section">
     <section className="scene-list" aria-label={tx("Fiches de balance")}>
       <h3>{tx("Fiches de balance")}</h3>

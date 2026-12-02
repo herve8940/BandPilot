@@ -1,6 +1,8 @@
 import {stereoLinkGroup,stereoConflict,stereoLinkSummary} from '../shared/stereo-link.js';
-import {PORTABLE_CHANGED,PORTABLE_FILTERS,PORTABLE_FORMAT,PORTABLE_INVALID,PORTABLE_LINKED,PORTABLE_SCOPE,PORTABLE_SECTIONS,portableModel,validatePortableScene,type PortableScene,type PortableSection,type PortableTrack} from '../shared/portable-scene.js';
+import {PORTABLE_PROCESSORS,PORTABLE_CHANGED,PORTABLE_FILTERS,PORTABLE_FORMAT,PORTABLE_INVALID,PORTABLE_LINKED,PORTABLE_SCOPE,PORTABLE_SECTIONS,portableModel,validatePortableScene,type PortableScene,type PortableSection,type PortableTrack} from '../shared/portable-scene.js';
 import {sceneRecallSection} from '../shared/scene-recall.js';
+import {FX_SCHEMAS,canEditFx,type FxVector} from '../shared/fx-parameters.js';
+import {decodeNativeFx} from './native-fx.js';
 import {nativeSceneSettings} from './native-scene-recall.js';
 import {fromWire,toWire,validateWire,type Value} from './parameters.js';
 import type {ConsoleControl,CompleteScene} from './console-control.js';
@@ -13,16 +15,18 @@ const simple={
  name:'config/name',color:'config/color',levelDb:'mix/fader',muted:'mix/on',pan:'mix/pan',
 } as const;
 const sourceLeaves=['config/insrc','config/rtnsrc','preamp/rtnsw'];
-const portableLeaves=[...Object.values(simple),'preamp/hpon','preamp/hpf','eq/on',...bandNumbers.flatMap(i=>bandLeaves.map(leaf=>`eq/${i}/${leaf}`))];
+const processors=['compressor','gate'] as const;
+const procPath=(k:typeof processors[number])=>k==='compressor'?'dyn':'gate';
+const portableLeaves=[...processors.flatMap(k=>PORTABLE_PROCESSORS[k].map(p=>procPath(k)+'/'+p)),...Object.values(simple),'preamp/hpon','preamp/hpf','eq/on',...bandNumbers.flatMap(i=>bandLeaves.map(leaf=>`eq/${i}/${leaf}`))];
 const prefix=(ch:number)=>`/ch/${String(ch).padStart(2,'0')}/`;
 const stereoLink=(ch:number)=>{const first=ch%2?ch:ch-1;return `/config/chlink/${first}-${first+1}`;};
 const section=(leaf:string)=>leaf==='mix/pan'?'levels':sceneRecallSection(leaf);
 const allowedSection=(leaf:string):PortableSection|null=>{
  const group=portableLeaves.includes(leaf)?section(leaf):null;
- return group==='labels'||group==='levels'||group==='eq'?group:null;
+ return group==='labels'||group==='levels'||group==='eq'||group==='compressor'||group==='gate'?group:null;
 };
 
-export function portableFromValues(source:unknown,values:Record<string,unknown>,channels?:number[]):PortableScene{
+export function portableFromValues(source:unknown,values:Record<string,unknown>,channels?:number[],fx?:FxVector[]):PortableScene{
  const model=portableModel(source);
  const tracks=(channels??Array.from({length:model.channels},(_,i)=>i+1)).flatMap((channel):PortableTrack[]=>{
   const read=(leaf:string)=>{
@@ -48,9 +52,16 @@ export function portableFromValues(source:unknown,values:Record<string,unknown>,
    return type&&typeof hz==='number'&&typeof db==='number'&&typeof q==='number'?[{type,hz:Math.min(20000,hz),db,q:Math.min(10,q)}]:[];
   });
   if(typeof eqOn==='number'&&bands.length===4)track.eq={enabled:eqOn===1,bands};
+  for(const k of processors){
+   const path=prefix(channel)+procPath(k)+'/';
+   if(values[path+'keysrc']!==0)continue;
+   const block:Record<string,number>={};
+   for(const name of PORTABLE_PROCESSORS[k])if(Object.hasOwn(values,path+name))block[name]=Number(validateWire(path+name,values[path+name]));
+   if(Object.keys(block).length)track[k]=block;
+  }
   return Object.keys(track).length>2?[track]:[];
  });
- return validatePortableScene({format:PORTABLE_FORMAT,version:1,source:model.id,tracks});
+ return validatePortableScene({format:PORTABLE_FORMAT,version:2,source:model.id,tracks,...(fx?{fx:fx.filter(canEditFx)}:{})});
 }
 
 function wireValues(track:PortableTrack,target:number,sections:PortableSection[]){
@@ -70,18 +81,23 @@ function wireValues(track:PortableTrack,target:number,sections:PortableSection[]
    values[address]=toWire(address,value);
   }
  }
+ for(const k of processors)if(sections.includes(k))for(const [name,v] of Object.entries(track[k]??{})){
+  const a=prefix(target)+procPath(k)+'/'+name;values[a]=validateWire(a,v);
+ }
  return values;
 }
 
 export function portableFromEntry(entry:Entry,source:unknown){
  if(entry.kind==='native-scene'){
-  const {id}=portableModel(source);
-  const {values}=nativeSceneSettings(entry.data,id);
-  return portableFromValues(id,values);
+  const {id,family}=portableModel(source);
+  if(family!=='xair')throw Error('Les conversions .scn sont disponibles pour X-Air et M-Air.');
+  const {values,plan}=nativeSceneSettings(entry.data,id);
+  const fx=plan.opaqueFx.flatMap(node=>{const slot=Number(node.address.split('/')[2]),algorithm=values['/fx/'+slot+'/type'];return typeof algorithm==='number'&&FX_SCHEMAS[algorithm]?[decodeNativeFx(slot,algorithm,node.tokens)]:[];});
+  return portableFromValues(id,values,undefined,fx);
  }
  const scene=entry.data as CompleteScene;
  if(entry.kind!=='scene'||scene?.version!==2||scene.scope!=='console'||!scene.values||typeof scene.values!=='object'||Array.isArray(scene.values))throw Error(PORTABLE_INVALID);
- return portableFromValues(scene.model??source,scene.values);
+ return portableFromValues(scene.model??source,scene.values,undefined,scene.fx);
 }
 
 export async function capturePortable(xr:XR18,control:ConsoleControl,model:unknown){
@@ -92,20 +108,27 @@ export async function capturePortable(xr:XR18,control:ConsoleControl,model:unkno
  const channels=Array.from({length:source.channels},(_,i)=>i+1);
  const links=[...new Set(channels.map(stereoLink))];
  const leaves=channels.flatMap(ch=>portableLeaves.map(leaf=>prefix(ch)+leaf));
- const addresses=[...links,...leaves];
+ const addresses=[...links,...leaves,...channels.flatMap(ch=>processors.map(k=>prefix(ch)+procPath(k)+'/keysrc'))].filter(a=>xr.supports(a));
  for(let i=0;i<addresses.length;i+=8){
   check();
   await Promise.all(addresses.slice(i,i+8).map(async a=>{values[a]=await xr.readParameter(a);}));
  }
  for(const address of links)if(await xr.readParameter(address)!==values[address])throw Error(PORTABLE_CHANGED);
  check();
- return portableFromValues(source.id,values,channels);
+ const fx:FxVector[]=[];
+ for(let slot=1;slot<=4;slot++){
+  check();
+  try{fx.push(await xr.readPortableFx(slot));}
+  catch(error){if(!(error instanceof Error)||error.message!=='Algorithme FX incompatible.')throw error;}
+ }
+ check();
+ return portableFromValues(source.id,values,channels,fx);
 }
 
 async function preparePortable(xr:XR18,control:ConsoleControl,library:LibraryStore,input:Record<string,Value>,expectedLinks:Record<string,Value>,previousGuards?:Record<string,Value>){
  const model=portableModel(xr.model().id),identity=control.identity(),operation=xr.operationId();
  const check=()=>{if(identity!==control.identity()||operation!==xr.operationId())throw Error('Connexion modifiée');};
- const protections=library.protections(model.id),protectedChannels=new Map(protections.rules.map(rule=>[rule.channel,new Set(rule.sections)]));
+ const protections=model.family==='xair'?library.protections(model.id):{rules:[],revision:0}, protectedChannels=new Map(protections.rules.map(rule=>[rule.channel,new Set(rule.sections)]));
  const values:Record<string,Value>={},guards:Record<string,Value>={},before:Record<string,Value>={},excluded:Record<number,Set<PortableSection>>={};
  const prepared=new Set<number>();
  // Read topology first, including protected members. Recall never creates a pair.
@@ -124,9 +147,13 @@ async function preparePortable(xr:XR18,control:ConsoleControl,library:LibrarySto
    (excluded[ch]??=new Set()).add(group);continue;
   }
   if(shared&&(!Object.hasOwn(input,prefix(partner)+leaf)||input[prefix(partner)+leaf]!==value))throw Error(stereoConflict(leaf));
+  if(group==='compressor'||group==='gate'){
+   const key=prefix(ch)+procPath(group)+'/keysrc';guards[key]??=await xr.readParameter(key);
+   if(guards[key]!==0)throw Error('Cette dynamique utilise une clé externe.');
+  }
   if(!prepared.has(ch)){
    check();
-   for(const source of sourceLeaves){const guard=prefix(ch)+source;if(xr.supports(guard))guards[guard]=await xr.readParameter(guard);}
+   for(const source of model.family==='x32'?['config/source']:sourceLeaves){const guard=prefix(ch)+source;if(xr.supports(guard))guards[guard]=await xr.readParameter(guard);}
    prepared.add(ch);
   }
   check();before[address]=await xr.readParameter(address);values[address]=validateWire(address,value);

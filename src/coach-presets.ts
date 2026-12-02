@@ -1,5 +1,7 @@
 import type {CoachSound} from '../shared/coach-sound.js';
 
+import {INSTRUMENT_CARDS,LIVE_MIC_GUIDE} from '../shared/instrument-library.js';
+
 export type ProcessingPreset = {
  id:string; instrument:string; name:string; description:string;
  hpfHz:number|null;
@@ -14,6 +16,19 @@ const xr="https://www.manualslib.com/manual/1069916/Behringer-Xr18.html?page=26"
 const band=(frequencyHz:number,gainDb:number,q=1,type:"peak"|"lowShelf"|"highShelf"="peak")=>({frequencyHz,gainDb,q,type});
 const comp=(ratio:number,attackMs:number,releaseMs:number,targetReductionDb:string)=>({enabled:true,thresholdDb:null,ratio,attackMs,releaseMs,makeupDb:0,targetReductionDb});
 const gate=(enabled:boolean,mode:"gate"|"expander",attackMs:number,holdMs:number,releaseMs:number,rangeDb:number)=>({enabled,mode,thresholdDb:null,attackMs,holdMs,releaseMs,rangeDb});
+function acousticPreset(id:string,instrument:string,name:string,description:string,hpfHz:number,cutHz:number,presenceHz:number):ProcessingPreset {
+ return {id,instrument,name,description,hpfHz,eq:[band(cutHz,-1.5),band(presenceHz,1),band(4500,0),band(9000,0)],
+  compressor:comp(2,20,150,"1–3 dB"),gate:gate(false,"expander",5,80,180,9),
+  advice:'Compare les attaques douces et fortes avant de régler le seuil.',sources:[shure,xr]};
+}
+function instrumentPreset(card:typeof INSTRUMENT_CARDS[number]):ProcessingPreset {
+ const eq=card.bells.map(([hz,db,q])=>band(hz,db,q));
+ const neutralHz=[100,500,5000,10000];
+ while(eq.length<4)eq.push(band(neutralHz[eq.length]!,0));
+ return {id:card.id,instrument:card.instrument,name:card.name,description:card.reason,hpfHz:card.hpfHz,eq,
+  compressor:card.compression?comp(...card.compression,'1–3 dB'):{...comp(2,20,160,'aucune'),enabled:false},
+  gate:gate(false,'expander',5,80,180,9),advice:'',sources:[LIVE_MIC_GUIDE]};
+}
 export const PROCESSING_PRESETS:ProcessingPreset[]=[
  {id:"lead-rock",instrument:"Voix",name:"Chant rock — intelligibilité",description:"Nettoyer les graves et faire ressortir les paroles.",hpfHz:100,eq:[band(250,-3,1.2),band(1100,-1,1.3),band(3200,2,1),band(9000,1.5,.8,"highShelf")],compressor:comp(3,12,100,"3–6 dB"),gate:gate(false,"expander",5,80,180,12),advice:"Régler le seuil du compresseur à l'oreille pour 3–6 dB de réduction sur les passages forts. Ne pas activer le gate sans écouter les fins de mots.",sources:[sos,shure,xr]},
  {id:"backing-vocal",instrument:"Voix",name:"Chœurs — doux",description:"Compacter les chœurs sans écraser leur naturel.",hpfHz:120,eq:[band(280,-2.5,1),band(950,-1,1),band(2800,1.5,1),band(8500,1,.8,"highShelf")],compressor:comp(2.5,15,130,"2–4 dB"),gate:gate(false,"expander",5,90,200,10),advice:"Adapter le coupe-bas à la tessiture. Éviter le gate sur les harmonies tenues.",sources:[sos,shure]},
@@ -31,7 +46,13 @@ export const PROCESSING_PRESETS:ProcessingPreset[]=[
  {id:"overheads",instrument:"Batterie",name:"Overheads — cymbales",description:"Aérer les cymbales sans agressivité.",hpfHz:180,eq:[band(400,-1.5,1),band(3200,-1.5,1),band(7000,1,.9),band(11000,1,.8,"highShelf")],compressor:comp(2,25,180,"0–3 dB"),gate:gate(false,"expander",4,100,220,10),advice:"Si les overheads doivent restituer toute la batterie, descendre le HPF ; vérifier la phase et les micros.",sources:[sos]},
  {id:"keys",instrument:"Clavier",name:"Clavier / piano",description:"Créer de la place pour voix et guitare.",hpfHz:80,eq:[band(220,-2,1),band(650,-1.5,1),band(2800,1.5,1),band(9000,1,.8,"highShelf")],compressor:comp(2,20,160,"1–3 dB"),gate:gate(false,"expander",5,100,200,10),advice:"Sur clavier stéréo, appliquer les mêmes réglages aux deux côtés. Adapter au son utilisé.",sources:[sos,xr]},
  {id:"backing-track",instrument:"Ordinateur",name:"Backing track",description:"Son déjà mixé venant de l'ordinateur, laissé tel quel.",hpfHz:null,eq:[band(100,0,1),band(500,0,1),band(2000,0,1),band(8000,0,1)],compressor:{...comp(2,20,200,"aucune"),enabled:false},gate:gate(false,"gate",1,50,200,20),advice:"Règle son volume dans le logiciel qui le joue ou avec le fader du canal.",sources:[xr]},
- {id:"drum-module",instrument:"Batterie",name:"Batterie électronique TD-27",description:"Traitement léger d'un kit déjà traité par son module.",hpfHz:35,eq:[band(250,-1,1),band(1000,0,1),band(3500,0,1),band(9000,0,1)],compressor:{...comp(2,20,130,"0–2 dB"),enabled:false},gate:gate(false,"expander",5,90,180,10),advice:"Commencer sans compression ni gate sur la XR18 : le TD-27 peut déjà appliquer EQ et dynamique. Adapter aux sorties séparées ou stéréo.",sources:[sos,xr]}
+ {id:"drum-module",instrument:"Batterie",name:"Batterie électronique TD-27",description:"Traitement léger d'un kit déjà traité par son module.",hpfHz:35,eq:[band(250,-1,1),band(1000,0,1),band(3500,0,1),band(9000,0,1)],compressor:{...comp(2,20,130,"0–2 dB"),enabled:false},gate:gate(false,"expander",5,90,180,10),advice:"Commencer sans compression ni gate sur la XR18 : le TD-27 peut déjà appliquer EQ et dynamique. Adapter aux sorties séparées ou stéréo.",sources:[sos,xr]},
+ acousticPreset('snare-bottom','Batterie','Timbre de caisse claire','Faire ressortir le timbre sous la caisse claire.',130,400,3200),
+ acousticPreset('cajon','Percussions','Cajón','Séparer la frappe grave et le claqué.',45,280,2500),
+ acousticPreset('conga','Percussions','Conga','Conserver la note du fût et les attaques de la main.',65,300,2200),
+ acousticPreset('trumpet','Cuivres et vents','Trompette','Préserver les attaques en adoucissant la projection.',100,3000,1400),
+ acousticPreset('sax','Cuivres et vents','Saxophone','Garder le corps de la note et la lisibilité du phrasé.',75,450,1800),
+ ...INSTRUMENT_CARDS.map(instrumentPreset),
 ];
 export const PROCESSING_SOURCES=[{name:"Sound On Sound — Mixing Essentials",url:sos},{name:"Shure — Audio settings (compression et gate)",url:shure},{name:"Behringer — Manuel X AIR XR18",url:xr}];
 

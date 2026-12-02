@@ -52,6 +52,9 @@ async function fixture(){
     if(path==='/api/auth')result={user:{role:state.admin?'admin':'musician'}};
     else if(path.startsWith('/api/adjustment-groups'))result=[];
     else if(path==='/api/library/scene-protections'){if(body){if(state.protectionConflict){status=400;result={error:'Les protections ont changé. Recharge-les puis recommence.'};}else{state.protections={...body,revision:state.protections.revision+1};result=state.protections;}}else result=state.protections;}
+    else if(path==='/api/library'&&body?.kind==='room-profile'){
+      result={id:'new-room',createdAt:'2026-01-01',...body};state.entries=[...state.entries,result];
+    }
     else if(path==='/api/library')result=state.entries;
     else if(path==='/api/library/preset-options')result=state.presetOptions;
     else if(path.endsWith('/selective-options'))result={model:'XR18',family:'xair',channels:[{channel:1,name:'Current input',savedName:'File input'}],destinations:[{channel:1,name:'Current input'},{channel:7,name:'Current monitor'}]};
@@ -75,7 +78,7 @@ test('input capture uses the selected channel and sections without applying audi
   const f=await fixture();try{
     const {ChannelPresetActions}=await import('../src/ChannelPresetActions');
     await f.render(<ChannelPresetActions channel={7} name="Instrument B" model="XR18" online canWrite={false} mode="simulation"/>);
-    await f.click('Sauvegarder');await f.change('input:not([type=checkbox])','My preset');await f.toggle(1);await f.toggle(2);await f.click('Sauvegarder le preset');
+    await f.click('Sauvegarder');await f.change('input:not([type=checkbox])','My preset');await f.toggle(1);await f.toggle(2);await f.toggle(3);await f.click('Sauvegarder le preset');
     assert.deepEqual(f.calls.filter(call=>call.body),[{path:'/api/library/capture-channel',body:{name:'My preset',channel:7,sections:['eq']}}]);
     assert.match(f.dom.window.document.querySelector('[role=status]')!.textContent!,/Preset sauvegardé/);
   }finally{await f.close();}
@@ -87,7 +90,7 @@ test('stereo capture from the right input selects its pair explicitly and stereo
     await f.render(<ChannelPresetActions channel={8} name="Right instrument" model="XR18" online canWrite mode="simulation"/>);
     await f.click('Sauvegarder');await f.change('select','stereo');await f.change('input:not([type=checkbox])','Stereo instrument');
     await f.click('Sauvegarder le preset');
-    assert.deepEqual(f.calls.find(c=>c.path==='/api/library/capture-channel')?.body,{name:'Stereo instrument',channel:7,sections:['eq','compressor','gate'],stereo:true});
+    assert.deepEqual(f.calls.find(c=>c.path==='/api/library/capture-channel')?.body,{name:'Stereo instrument',channel:7,sections:['eq','compressor','gate','hpf'],stereo:true});
     assert.ok(!f.calls.some(c=>c.path.endsWith('/apply')));
     f.state.entries=[{...entry('stereo'),data:{...entry('stereo').data,version:2,stereo:true,linked:false,rightValues:{'eq/on':1}}}];
     await f.click('Restaurer');await f.change('select','stereo');await f.click('Prévisualiser le preset…');
@@ -259,7 +262,7 @@ test('library sections preserve scene drafts and older scenes, search presets wi
     const {ScenesPage}=await import('../src/ScenesPage');await f.render(<ScenesPage mode="simulation" canWrite/>);
     assert.match(f.dom.window.document.body.textContent!,/Legacy scene/);
     await f.change('fieldset.scene-save input','Keep my scene');
-    await f.click('Presets par piste2');await f.change('input[type=search]','saved');
+    await f.click('Presets par piste2');await f.change('.library-search input[type=search]','saved');
     assert.equal(f.dom.window.document.querySelectorAll('.preset-card').length,1);
     await f.click('Scènes complètes1');assert.equal(f.dom.window.document.querySelector('fieldset.scene-save input').value,'Keep my scene');
     assert.ok(!f.calls.some(call=>call.body));
@@ -316,4 +319,123 @@ test('native mapping offers inputs absent from the file, works in five languages
   }
   assert.ok(!f.calls.some(c=>c.path.endsWith('apply')));
  }finally{i18n.setLanguage('fr');await f.close();}
+});
+
+test('a room measurement is reused across instruments and kit blocks are selected per channel before preview',async()=>{
+ const f=await fixture();
+ try{
+  const {PresetWorkshop}=await import('../src/PresetWorkshop');
+  const {ROOM_FREQUENCIES}=await import('../../shared/room-eq');
+  const {parseLibraryFile}=await import('../src/library-files');
+  const room={kind:'room-profile',name:'Salle A',id:'room-a',createdAt:'2026-01-01',data:{version:1,position:'Retour jardin',curve:ROOM_FREQUENCIES.filter(hz=>hz>=40&&hz<=12500).map(hz=>[hz,hz===630?7:0])}};
+  assert.equal(parseLibraryFile('salle.json',JSON.stringify(room)).kind,'room-profile');
+  const options={model:'XR18',family:'xair',channels:[1,2,3].map(channel=>({channel,name:''}))};
+  await f.render(<PresetWorkshop options={options} entries={[room]} busy={false} canWrite run={async(_k,fn)=>{await fn();}} onPreview={()=>{}} onExport={()=>{}} onRemove={()=>{}}/>);
+  const doc=f.dom.window.document,roomBox='.preset-room-measurement';
+  await f.React.act(async()=>doc.querySelector(roomBox+' summary').click());await f.flush();
+  await f.change(roomBox+' select','room-a');await f.change(roomBox+' label:nth-last-of-type(1) select','630');
+  await f.click('Ajouter au kit');
+  const selects=doc.querySelectorAll('.preset-workshop > fieldset > label > select');
+  const nextInstrument=selects[0].options[1].value;
+  await f.change('.preset-workshop > fieldset > label > select',nextInstrument);
+  assert.equal(doc.querySelector(roomBox+' select').value,'room-a');
+  assert.equal(doc.querySelector(roomBox+' label:nth-last-of-type(1) select').value,'','each instrument chooses its own correction');
+  await f.click('Ajouter au kit');
+  const rows=doc.querySelectorAll('.kit-builder .kit-row');
+  for(const [i,keep] of ['Coupe-bas','Égaliseur 4 bandes'].entries()){
+   for(const label of rows[i].querySelectorAll('.preset-sections label')){
+    if(label.textContent!==keep)await f.React.act(async()=>label.querySelector('input').click());
+   }
+  }
+  assert.equal(f.calls.length,0,'selecting a room, adding rows and selecting blocks is local');
+  await f.click('Prévisualiser les tranches cochées');
+  const plan=f.calls.at(-1)!;
+  assert.equal(plan.path,'/api/library/kit/preview');
+  assert.deepEqual(plan.body.rows.map((r:any)=>r.sections),[['hpf'],['eq']]);
+  assert.equal(plan.body.rows[1].source.room,undefined);
+  await f.React.act(async()=>rows[0].querySelector('.preset-sections label.selected input').click());
+  assert.ok([...doc.querySelectorAll('button')].find((b:any)=>b.textContent==='Prévisualiser les tranches cochées').disabled);
+  assert.ok(!f.calls.some(c=>c.path.endsWith('/apply')));
+ }finally{await f.close();}
+});
+
+test('personal classification filters existing presets without hiding unclassified entries from the full list',async()=>{
+ const f=await fixture();
+ try{
+  const {ChannelPresetsPanel}=await import('../src/ChannelPresetsPanel');
+  const legacy=entry('Ancien'),viola=entry('Alto A'),cello=entry('Violoncelle B');
+  const classified=(p:typeof viola,element:string)=>({...p,data:{...p.data,classification:{instrument:'Cordes',element,style:'Pizzicato'}}});
+  const entries=[legacy,classified(viola,'Alto'),classified(cello,'Violoncelle')];
+  await f.render(<ChannelPresetsPanel entries={entries} admin busy={false} canWrite run={async(_k,fn)=>{await fn();}} onRecall={()=>{}} onRecallFx={()=>{}} onRemove={()=>{}} onExport={()=>{}} onKitPreview={()=>{}}/>);
+  const doc=f.dom.window.document,cards=()=>[...doc.querySelectorAll('.preset-card h4')].map((n:any)=>n.textContent);
+  assert.equal(cards().length,3);
+  await f.change('.library-filters select','Cordes');
+  await f.change('.library-filters label:nth-of-type(2) select','Alto');
+  await f.change('.library-filters label:nth-of-type(3) select','Pizzicato');
+  assert.deepEqual(cards(),[viola.name]);
+  await f.change('.library-filters select','');assert.equal(cards().length,3);
+  await f.change('.library-search input[type=search]','pizzicato');assert.equal(cards().length,2);
+  assert.ok(!f.calls.some(c=>c.body));
+ }finally{await f.close();}
+});
+
+test('importing a flat measured response can save and reopen a named room with no console requests',async()=>{
+ const f=await fixture();
+ try{
+  const {PresetRoomMeasurement}=await import('../src/PresetRoomMeasurement');
+  const {ROOM_FREQUENCIES}=await import('../../shared/room-eq');
+  function Harness(){
+   const [profiles,setProfiles]=f.React.useState<typeof f.state.entries>([]);
+   return <PresetRoomMeasurement profiles={profiles} onChange={()=>{}} onExport={()=>{}} onRemove={()=>{}}
+    run={async(_key,task)=>{await task();setProfiles(f.state.entries.filter(e=>e.kind==='room-profile'));}}/>;
+  }
+  await f.render(<Harness/>);
+  const doc=f.dom.window.document;
+  await f.React.act(async()=>doc.querySelector('summary').click());await f.flush();
+  const fileBox=doc.querySelector('details > label input[type=file]');
+  Object.defineProperty(fileBox,'files',{value:[{size:512,text:async()=>ROOM_FREQUENCIES.map(hz=>hz+' 71').join('\n')}]});
+  await f.React.act(async()=>fileBox.dispatchEvent(new f.dom.window.Event('change',{bubbles:true})));await f.flush();
+  assert.match(doc.querySelector('[role=status]').textContent,/Aucune atténuation/);
+  await f.change('.strip-fields label:nth-of-type(1) input','Salle B');
+  await f.change('.strip-fields label:nth-of-type(2) input','Façade');
+  await f.click('Enregistrer le profil de salle');
+  assert.ok(doc.querySelector('option:checked').textContent.includes('Salle B · Façade'));
+  assert.equal(doc.querySelectorAll('.acoustic-curve').length,1);
+  assert.deepEqual(f.calls.map(c=>[c.path,c.body?.kind]),[['/api/library','room-profile']]);
+  assert.equal(f.calls[0]!.body.data.position,'Façade');
+ }finally{await f.close();}
+});
+
+test('factory search finds a source-specific style across families, shows its settings and saves the chosen recipe',async()=>{
+ const f=await fixture();try{
+  const {PresetWorkshop}=await import('../src/PresetWorkshop');
+  const options={model:'XR18',family:'xair',channels:[{channel:1,name:''}]};
+  await f.render(<PresetWorkshop options={options} entries={[]} busy={false} canWrite run={async(_key,fn)=>{await fn();}} onPreview={()=>{}} onExport={()=>{}} onRemove={()=>{}}/>);
+  await f.change('.factory-search input','sLaP');
+  await f.change('.factory-search select','slap');
+  const doc=f.dom.window.document;
+  assert.equal(doc.querySelector('.preset-workshop > fieldset > label:nth-of-type(1) select').value,'Basse');
+  assert.equal(doc.querySelector('.preset-workshop > fieldset > label:nth-of-type(3) select').value,'slap');
+  assert.match(doc.querySelector('.factory-values').textContent,/32 Hz/);
+  await f.change('.factory-search input','introuvablezz');
+  assert.equal(doc.querySelector('.factory-search select'),null);
+  assert.equal(doc.querySelector('.preset-workshop > fieldset'),null);
+  await f.click('Effacer la recherche');
+  assert.equal(f.calls.length,0);
+  await f.click('Sauvegarder le preset');
+  const req=f.calls.at(-1)!;assert.equal(req.path,'/api/library/kit/save-strip');assert.equal(req.body.kit.rows[0].source.variant,'slap');
+  assert.equal(req.body.classification.instrument,'Basse');
+ }finally{await f.close();}
+});
+
+test('a saved monitor report can be read beside the factory preset without touching the EQ',async()=>{
+ const f=await fixture();try{
+  const {MonitorReportNotes}=await import('../src/MonitorReportNotes');
+  const report={version:1,model:'XR18',measuredAt:'2026-01-01T12:00:00Z',channel:5,buses:[1,2],position:'cour',partial:true,peaks:[{hz:962,bandHz:1000,prominenceDb:15}]};
+  const e={id:'pass',kind:'monitor-report',name:'Salle A',createdAt:report.measuredAt,data:report};
+  await f.render(<MonitorReportNotes entries={[e]} onRemove={()=>assert.fail('unexpected deletion')}/>);
+  await f.change('select','pass');
+  const out=f.dom.window.document.body.textContent;assert.match(out,/CH 5 → Bus 1–2 · cour/);assert.match(out,/962 Hz · GEQ 1000 Hz/);assert.match(out,/Passe partielle/);
+  assert.equal(f.calls.length,0);
+ }finally{await f.close();}
 });

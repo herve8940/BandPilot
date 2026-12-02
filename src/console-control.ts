@@ -1,5 +1,6 @@
 import {diagnostic} from './diagnostics.js';
 export const PREVIEW_TTL_MS=10*60_000;
+type BackupWriter=(before:Record<string,Value>,after:Record<string,Value>,guards:Record<string,Value>)=>{id:string};
 type BackupKind='parameter-backup'|'scene-recall-backup'|'channel-operation-backup'|'mix-preparation-backup'|'portable-scene-backup';
 import {randomUUID,createHash} from 'node:crypto';
 import {PARAMETERS,descriptor,validateWire,toWire,fromWire,defaultWire,readbackTolerance,type Value} from './parameters.js';
@@ -7,7 +8,7 @@ import type {XR18} from './xr18.js';
 import type {LibraryStore} from './library-store.js';
 import {PROTECTION_CONFLICT,PROTECTION_FULL} from '../shared/scene-protections.js';
 export type CompleteScene={model?:string;version:2;scope:'console';values:Record<string,Value>;fx:Awaited<ReturnType<XR18['readFx']>>[];missing?:string[]};
-type PreviewCompletion={check:()=>void;commit:()=>void};
+type PreviewCompletion={verify?:()=>Promise<void>;check:()=>void;commit?:()=>void};
 export class ConsoleControl {
  private previews=new Map<string,{values:Record<string,Value>;before:Record<string,Value>;guards:Record<string,Value>;identity:string;expires:number;completion?:PreviewCompletion;backupKind:BackupKind;recallRevision?:number}>();
  constructor(private xr:XR18,private library:LibraryStore){}
@@ -54,7 +55,7 @@ export class ConsoleControl {
  async preview(input:unknown,wire=false,guards:Record<string,Value>={},backupKind:BackupKind='parameter-backup',expectedBefore?:Record<string,Value>,recallRevision?:number,expectedIdentity?:string){
   this.checkRecallRevision(recallRevision);
   if(expectedIdentity!==undefined&&expectedIdentity!==this.identity())throw Error('Connexion modifiée');
-  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length<1||Object.keys(input).length>1024)throw Error('1 à 1024 paramètres requis');
+  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length<1||Object.keys(input).length>(backupKind==='portable-scene-backup'?2048:1024))throw Error('1 à 1024 paramètres requis');
   const values:Record<string,Value>={},before:Record<string,Value>={};
   for(const [a,v] of Object.entries(input))values[a]=wire?validateWire(a,v):toWire(a,v);
   const identity=this.identity(),operation=this.xr.operationId();
@@ -75,20 +76,21 @@ export class ConsoleControl {
   if(!plan)throw Error('Prévisualisation expirée ou connexion modifiée');
   plan.completion=completion;
  }
- async apply(token:unknown,allowPhantom=false,tolerant=false,assertActive:()=>void=()=>{}){
+ async apply(token:unknown,allowPhantom=false,tolerant=false,assertActive:()=>void=()=>{},saveBackup?:BackupWriter){
   const p=typeof token==='string'?this.previews.get(token):undefined;
   if(!p||p.expires<Date.now()||p.identity!==this.identity())throw Error('Prévisualisation expirée ou connexion modifiée');
   const operation=this.xr.operationId();
   this.previews.delete(token as string);
   this.checkRecallRevision(p.recallRevision);
   if(Object.keys(p.values).some(a=>a.endsWith('/phantom'))&&!allowPhantom)throw Error('Confirmation 48 V requise');
+  if(p.completion?.verify)await p.completion.verify();
   for(const [address,expected] of Object.entries(p.guards))if(await this.readStable(address,p.identity,operation)!==expected)throw Error('État modifié : prévisualiser à nouveau');
   for(const [a,v] of Object.entries(p.before)){const current=await this.readStable(a,p.identity,operation);if(typeof v==='number'&&typeof current==='number'?Math.abs(v-current)>.003:current!==v)throw Error('État modifié : prévisualiser à nouveau');}
   if(p.identity!==this.identity()||operation!==this.xr.operationId())throw Error('Connexion modifiée ou opération interrompue');
   this.checkRecallRevision(p.recallRevision);
   assertActive();
   p.completion?.check();
-  const backup=p.backupKind!=='parameter-backup'
+  const backup=saveBackup?saveBackup(p.before,p.values,p.guards):p.backupKind!=='parameter-backup'
    ?this.library.save(p.backupKind,p.backupKind==='scene-recall-backup'?'Avant rappel sélectif':p.backupKind==='portable-scene-backup'?'Avant rappel portable':'Avant réglage des entrées',{version:1,model:this.xr.model().id,values:p.before,guards:p.guards})
    :this.library.save('parameter-backup','Avant modification console',p.before);
   let failed:string[];
@@ -105,7 +107,7 @@ export class ConsoleControl {
    }
   }
   catch(e){throw Object.assign(Error(`Modification potentiellement partielle ; sauvegarde ${backup.id} : ${(e as Error).message}`),{backupId:backup.id});}
-  if(!failed.length&&p.completion){
+  if(!failed.length&&p.completion?.commit){
    try{p.completion.commit();}
    catch(error){throw Object.assign(Error('Retours appliqués. La mise à jour des QR a échoué. Utilise « Mettre à jour les QR du groupe ». '+(error as Error).message),{backupId:backup.id});}
   }

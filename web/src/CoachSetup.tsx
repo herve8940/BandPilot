@@ -5,21 +5,37 @@ import {useMixerModel} from './MixerModel';
 import {useEffect,useState} from 'react';
 import {Eraser,Check,Drum,Headphones,Plus,QrCode,Trash2,Users,Wand2} from 'lucide-react';
 
-export type Input={channel:number;source:string;name:string};
+import {factoryStripPreset,factoryStyles} from '../../src/factory-strips';
+import {PROCESSING_PRESETS} from '../../src/coach-presets';
+import type {ProcessingInput} from '../../src/processing';
+import {ELEMENT_NAMES} from '../../shared/preset-recipe';
+import {InstrumentFineControls} from './InstrumentFineControls';
+export type Input={channel:number;source:string;name:string;voicing?:string;fine?:ProcessingInput};
 export type Role='chant'|'guitare'|'basse'|'batterie'|'clavier';
 export type Musician={name:string;bus:number;role:Role|'unknown';channels:number[]};
 export type Profile={version:1;sound?:CoachSound;headroom?:GainHeadroom;inputs:Input[];completed:string[];musicians?:Musician[];tech?:TechRider};
-export type Source={id:string;label:string;group:string;family:string;color:number;name:string;pan:number};
+export type Source={id:string;label:string;group:string;family:string;color:number;name:string;pan:number;preset?:string};
 export type PresetCard={title:string;description:string;advice:string;lines:string[]};
 export type CoachData={sources:Source[];presets:Record<string,PresetCard>;presetsBySound?:Record<CoachSound,Record<string,PresetCard>>;roles:{id:Role;label:string;hint:string}[];recipes:Record<Role,Record<string,number>>;recipesByListening?:Record<MonitorListening,Record<Role,Record<string,number>>>;ownLevel:number;templates:{id:string;label:string;description:string;inputs:Input[]}[];drumKit:string[]};
 
 const COLORS=['#555','#e5534b','#57ab5a','#d4b106','#539bf5','#c96198','#39c5cf','#cdd9e5'];
 const swatch=(c:number)=>COLORS[c%8];
 const freeChannel=(inputs:Input[],after=0,max=16)=>Array.from({length:max},(_,i)=>i+1).find(n=>n>after&&!inputs.some(i=>i.channel===n));
-/** Group the instrument list like a stage plot: voices, guitars, bass, drum kit, electronic drums, keys. */
-function InstrumentSelect({data,value,disabled,onChange}:{data:CoachData;value:string;disabled:boolean;onChange:(id:string)=>void}){
- const groups=[...new Set(data.sources.map(s=>s.group))];
- return <select disabled={disabled} value={value} onChange={e=>onChange(e.target.value)}>{groups.map(g=><optgroup key={g} label={tx(g)}>{data.sources.filter(s=>s.group===g).map(s=><option key={s.id} value={s.id}>{tx(s.label)}</option>)}</optgroup>)}</select>;
+const cardsById=new Map(PROCESSING_PRESETS.map(p=>[p.id,p]));
+export function InstrumentSelect({data,value,disabled,onChange,optional=false}:{optional?:boolean;data:CoachData;value:string;disabled:boolean;onChange:(id:string)=>void}){
+ const choices=data.sources.map(s=>{const card=cardsById.get(s.id),parent=card??cardsById.get(s.preset??'');return {id:s.id,group:tx(parent?.instrument??s.group),label:tx(card?(ELEMENT_NAMES[card.id]??card.name):s.label)};})
+  .sort((a,b)=>a.group.localeCompare(b.group,getLocale())||a.label.localeCompare(b.label,getLocale()));
+ const groups=[...new Set(choices.map(s=>s.group))];
+ return <select disabled={disabled} value={value} onChange={e=>onChange(e.target.value)}>{optional&&<option value="">{tx('À préciser')}</option>}{groups.map(g=><optgroup key={g} label={g}>{choices.filter(s=>s.group===g).map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</optgroup>)}</select>;
+}
+
+export function CoachInstrumentControls({preset,input,sound,disabled,onChange,guided=true}:{guided?:boolean;preset:string;input:Input;sound?:CoachSound;disabled:boolean;onChange:(change:Partial<Input>)=>void}){
+ if(!PROCESSING_PRESETS.some(p=>p.id===preset))return null;
+ const style=input.voicing??coachSound(sound).id;
+ const base=factoryStripPreset(preset,style==='natural'?'natural':'live-rock',['live-rock','natural'].includes(style)?undefined:style);
+ return <><label>{tx('Style de cette tranche')} <select disabled={disabled} value={input.voicing??''} onChange={e=>onChange({voicing:e.target.value||undefined,fine:undefined})}>
+  <option value="">{tx('Son du groupe')}</option>{factoryStyles(preset).map(x=><option key={x.id} value={x.id}>{tx(x.label)}</option>)}
+ </select></label><InstrumentFineControls guided={guided} base={base} value={input.fine} onChange={fine=>onChange({fine})} disabled={disabled}/></>;
 }
 
 export function InputsStep({guided=false,data,profile,setProfile,admin,busy,canApply,onApplyChannel,onApplyAll,onSave,notify,onNext,onBlank}:{
@@ -39,7 +55,7 @@ export function InputsStep({guided=false,data,profile,setProfile,admin,busy,canA
  const choose=(index:number,id:string)=>{
   const current=profile.inputs[index]!,before=src(current.source);
   const keepName=current.name.trim()&&current.name!==before.name&&!/^Micro \d+$/.test(current.name);
-  const next=withoutObsoleteWiring({...profile,inputs:profile.inputs.map((v,i)=>i===index?{...v,source:id,name:keepName?v.name:src(id).name}:v)});
+  const next=withoutObsoleteWiring({...profile,inputs:profile.inputs.map((v,i)=>i===index?{...v,source:id,fine:undefined,voicing:undefined,name:keepName?v.name:src(id).name}:v)});
   setProfile(next);setOpen(current.channel);
   notify('Instrument choisi. Enregistre ton groupe, puis utilise Préparer les réglages quand tu es prêt.');
  };
@@ -62,7 +78,8 @@ export function InputsStep({guided=false,data,profile,setProfile,admin,busy,canA
     <label>{tx("Nom sur la console")}<input disabled={!admin||busy} value={input.name} maxLength={12} onChange={e=>update({...profile,inputs:profile.inputs.map((v,i)=>i===index?{...v,name:e.target.value}:v)})}/></label>
     <div className="row-actions"><button className="apply" disabled={!admin||busy||!canApply} title={tx("Appliquer la configuration complète de cet instrument")} onClick={()=>onApplyChannel(profile,input.channel)}><Wand2 size={15}/>{tx(" Préparer les réglages")}</button><button disabled={!admin||busy} aria-label={tx('Retirer '+input.name)} title={tx("Retirer")} onClick={()=>update({...profile,inputs:profile.inputs.filter((_,i)=>i!==index)})}><Trash2 size={15}/></button></div>
    </div>
-   {card&&<details open={open===input.channel} onToggle={e=>{if((e.target as HTMLDetailsElement).open)setOpen(input.channel);}}><summary>{tx("Ce que je règle : ")}{tx(card.title)}</summary><ul>{card.lines.map((l,n)=><li key={n}>{tx(l)}</li>)}</ul><p>{tx(card.advice)}</p></details>}
+   <CoachInstrumentControls preset={s.preset??s.id} input={input} sound={sound.id} disabled={!admin||busy} onChange={change=>update({...profile,inputs:profile.inputs.map((v,i)=>i===index?{...v,...change}:v)})}/>
+   {card&&!input.fine&&!input.voicing&&<details open={open===input.channel} onToggle={e=>{if((e.target as HTMLDetailsElement).open)setOpen(input.channel);}}><summary>{tx("Ce que je règle : ")}{tx(card.title)}</summary><ul>{card.lines.map((l,n)=><li key={n}>{tx(l)}</li>)}</ul><p>{tx(card.advice)}</p></details>}
   </div>;})}</div>
   <div className="coach-actions">
    <button disabled={!admin||busy||profile.inputs.length>=model.channels} onClick={()=>{const ch=freeChannel(profile.inputs,0,model.channels);if(ch)update({...profile,inputs:[...profile.inputs,{channel:ch,source:'lead-rock',name:'Micro '+ch}].sort((a,b)=>a.channel-b.channel)});}}><Plus size={15}/>{tx(" Ajouter un instrument")}</button>
@@ -168,10 +185,11 @@ export function GainStep({fromMixer=false,gainAtStart,openAux,gain,measuringGain
  fromMixer?:boolean;gainAtStart?:number|null;openAux?:()=>void;gain:GainResult|null;measuringGain:boolean;onMeasureGain:()=>void;profile:Profile;channel:number;setChannel:(c:number)=>void;admin:boolean;busy:boolean;canApply:boolean;real:boolean;refresh:number;
  api:(path:string,data?:unknown)=>Promise<any>;run:(fn:()=>Promise<void>)=>void;onMeasured?:()=>void;onPlan:(plan:any)=>void;onApplyChannel:(p:Profile,ch:number)=>void;onApplyAll:(p:Profile)=>void}){
  const [status,setStatus]=useState<Cal[]>([]),[bleed,setBleed]=useState<BleedResult|null>(null),[measuring,setMeasuring]=useState<''|'bleed'>('');
- const natural=profile.sound==='natural',target=gainHeadroom(profile.headroom).targetPeakDb;
+ const input=profile.inputs.find(i=>i.channel===channel);
+ const natural=(input?.voicing??profile.sound)==='natural',target=gainHeadroom(profile.headroom).targetPeakDb;
  useEffect(()=>{let live=true;if(fromMixer){setStatus([]);return;}api('/api/coach/calibration',{sound:profile.sound??DEFAULT_COACH_SOUND,headroom:profile.headroom??DEFAULT_GAIN_HEADROOM}).then(s=>{if(live)setStatus(s);}).catch(()=>{});return()=>{live=false;};},[fromMixer,refresh,channel,profile.inputs.length,profile.sound,profile.headroom,gain,bleed]);
  useEffect(()=>{setBleed(null);},[channel,profile.sound,profile.headroom,gain]);
- const current=status.find(s=>s.channel===channel),input=profile.inputs.find(i=>i.channel===channel);
+ const current=status.find(s=>s.channel===channel);
  const done=status.filter(s=>s.state==='ok'&&profile.inputs.some(i=>i.channel===s.channel)).length,index=profile.inputs.findIndex(i=>i.channel===channel),next=profile.inputs[index+1];
  const measureBleed=()=>run(async()=>{setMeasuring('bleed');try{setBleed(await api('/api/coach/bleed',{channel}));}finally{setMeasuring('');onMeasured?.();}});
 

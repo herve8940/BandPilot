@@ -17,7 +17,7 @@ if(native){
  // Library exports use the same native document picker as desktop, with an awaited
  // result so cancellation and write errors are shown by the library itself.
  (window as any).bandpilotFiles={save:async(input:{filename:string;content:string})=>
-  save(input.filename,new Blob([input.content],{type:input.filename.toLowerCase().endsWith('.scn')?'text/plain':'application/json'}))};
+  save(input.filename,new Blob([input.content],{type:/\.(scn|chn)$/i.test(input.filename)?'text/plain':'application/json'}))};
  const click=HTMLAnchorElement.prototype.click;
  HTMLAnchorElement.prototype.click=function(){if(this.download){void fetch(this.href).then(r=>r.blob()).then(b=>save(this.download,b)).catch(e=>window.alert(e.message));}else click.call(this);};
  window.open=(url?:string|URL)=>{if(url&&String(url).startsWith('https://'))void call('open',{url:String(url)});return null;};

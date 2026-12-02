@@ -1,0 +1,12 @@
+# Export InspireAir — format strip X-Air Edit
+# Sécurité : trim préampli et fader jamais exportés (ligne /preamp omise).
+# Vérifie le HPF et le gain après rappel dans X-Air Edit.
+/config/name "Kick 22"
+/config/color 4
+/gate ON GATE -42 55 2 60 150 SELF
+/dyn ON COMP PEAK LOG -25 4 3 6 15 10 120 100 SELF OFF
+/eq ON
+/eq/1 PEQ 55 4 2
+/eq/2 PEQ 350 -5 1.6
+/eq/3 PEQ 3200 4 1.2
+/eq/4 HShv 10000 2 0.7

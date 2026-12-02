@@ -16,7 +16,8 @@ import './stereo-link.css';
 import {VocalAmbience} from './VocalAmbience';
 import type {CoachMeters} from './coach-meters';
 import {CoachOverview} from './CoachBalanceOverview';
-import {EarsStep,GainStep,InputsStep,type CoachData,type GainResult} from './CoachSetup';
+import {PRESET_SECTIONS} from '../../shared/channel-preset';
+import {CoachInstrumentControls,InstrumentSelect,EarsStep,GainStep,InputsStep,type CoachData,type GainResult} from './CoachSetup';
 declare global {interface Window {xr18DesktopAI?:{configure(input:{apiKey:string;model:string}|null):Promise<{configured:boolean;error?:string}>}}}
 import type {Profile} from './CoachSetup';
 type Status={host?:string;model?:string;port?:number;mode:'real'|'simulation';connected:boolean;writesEnabled:boolean};
@@ -172,9 +173,20 @@ export function SoundCoach({riderOnly=false,status,online,meters,onConnect,onMon
      {!!session.scene.data.missing?.length&&<details><summary>{tx('Réglages non lus')} ({session.scene.data.missing.length})</summary>{session.scene.data.missing.join(', ')}</details>}
      <MixerBalanceOverview values={session.scene.data.values} selection={session.inputs} onSelection={mixer.select} onInput={openStrip} busy={busy}/>
      {!!profile.inputs.length&&<details className="gain-reference"><summary>{tx('Types des instruments sélectionnés')}</summary>
-       {profile.inputs.map(input=><label className="coach-channel" key={input.channel}>{input.name}<select value={input.source} disabled={!admin||busy} onChange={e=>setProfile({...profile,inputs:profile.inputs.map(i=>i.channel===input.channel?{...i,source:e.target.value}:i)})}>
-         <option value="">{tx('À préciser')}</option>{catalog.sources.map(s=><option key={s.id} value={s.id}>{tx(s.label)}</option>)}
-       </select></label>)}</details>}
+       {profile.inputs.map(input=>{
+        const item=catalog.sources.find(s=>s.id===input.source),preset=item?.preset??item?.id;
+        const patch=(change:Partial<typeof input>)=>setProfile({...profile,inputs:profile.inputs.map(i=>i.channel===input.channel?{...i,...change}:i)});
+        return <div key={input.channel} className="coach-input2"><label className="coach-channel">{input.name}<InstrumentSelect data={catalog} optional value={input.source} disabled={!admin||busy} onChange={source=>patch({source,voicing:undefined,fine:undefined})}/></label>
+         {preset&&input.channel>0&&<><CoachInstrumentControls guided={false} input={input} preset={preset} sound={profile.sound} disabled={!admin||busy} onChange={patch}/>
+          <button type="button" disabled={!canApply||busy} onClick={()=>void run(async()=>{
+           const style=input.voicing??profile.sound??'live-rock';
+           const source={kind:'factory',instrument:preset,sound:style==='natural'?'natural':'live-rock',variant:['live-rock','natural'].includes(style)?undefined:style,fine:input.fine};
+           const preview=await api('/api/library/kit/preview',{version:1,model:mixerModel.id,rows:[{name:input.name,channel:input.channel,sections:PRESET_SECTIONS,source}]});
+           if(!preview.token){setMessage('Rien ne change dans la sélection. Aucun réglage envoyé.');return;}
+           setPlan({...preview,title:'Vérifier les traitements',explanation:'Seuls les traitements cochés seront appliqués.',inputs:[input.name]});
+          })}>{tx('Prévisualiser le preset…')}</button></>}
+        </div>;
+       })}</details>}
      <details className="gain-reference balance-readback"><summary>{tx('Envois au départ de la balance')}</summary><MixerBalanceReturns values={session.scene.data.values}/></details>
      </>}
    {panelOpen&&step==='inputs'&&!session&&<>

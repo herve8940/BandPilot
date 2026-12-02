@@ -67,3 +67,93 @@ test('EQ dragging uses the visible chart coordinates on a short, wide screen',as
   transform.a=0;await render(true);await gesture();assert.deepEqual(edits,{});
  }finally{await f.close();}
 });
+
+test('a measured input peak opens a channel-specific preview; confirmation, undo and navigation stay scoped',async()=>{
+ const f=await fixture();
+ try{
+  const proto=f.dom.window.HTMLDialogElement.prototype;proto.showModal=function(){this.open=true;};proto.close=function(){this.open=false;};
+  const {EqView}=await import('../src/xair/views'),{INPUTS}=await import('../src/xair/strips');
+  const changes=[{address:'/ch/07/eq/2/g',before:0,after:-2}];
+  let selected:number|undefined;
+  f.handle(async(path,options)=>{
+   const body=JSON.parse(options.body??'{}');
+   if(path.endsWith('/start'))return {token:'rta7',connectionId:1};
+   if(path.endsWith('/read'))return {mode:'real',connectionId:1,frame:null,channelPeaks:[{anchor:55,bin:55,hz:928,at:Date.now(),db:-27,prominence:16}]};
+   if(path.endsWith('/channel/preview')){assert.deepEqual(body,{token:'rta7',channel:7,anchor:55,...(selected?{band:selected}:{})});return {token:'notch7',changes,band:selected??2,hz:928,replacesBoost:!!selected};}
+   if(path==='/api/console/apply'){assert.deepEqual(body,{token:'notch7',confirm:true});return {backupId:'back7'};}
+   if(path==='/api/library/back7/preview')return {token:'undo7',changes};
+   if(path==='/api/library/back7/apply')assert.deepEqual(body,{token:'undo7',confirm:true});
+   return {ok:true};
+  });
+  const props={values:{'/ch/07/config/name':'Voix test'},set:()=>assert.fail('direct write'),canWrite:true,confirmed:async()=>false,open:()=>{}};
+  await f.render(<EqView {...props} strip={INPUTS[6]!}/>);await f.click('Afficher le RTA');
+  assert.ok(document.querySelector('.spectrum-peak'));await f.click('Prévisualiser sur cette tranche · 928 Hz');
+  assert.match(document.querySelector('dialog')!.textContent!,/Canal 7 · Voix test/);
+  assert.ok(!f.requests.some(r=>r.path.endsWith('/apply')));
+  await f.click('Annuler, ne rien changer');selected=3;
+  const selector=document.querySelector<HTMLSelectElement>('.channel-feedback select')!;
+  await f.React.act(async()=>{selector.value='3';selector.dispatchEvent(new f.dom.window.Event('change',{bubbles:true}));});
+  await f.click('Prévisualiser sur cette tranche · 928 Hz');assert.match(document.querySelector('dialog')!.textContent!,/accentuation actuelle/);
+  await f.click('Appliquer sur ma console');await f.click('Annuler la dernière commande');await f.click('Appliquer sur ma console');
+  assert.ok(f.requests.some(r=>r.path==='/api/library/back7/apply'));
+  await f.render(<EqView {...props} strip={INPUTS[7]!}/>);assert.equal(document.querySelector('.spectrum-peak'),null);assert.doesNotMatch(document.body.textContent!,/928 Hz/);
+ }finally{await f.close();}
+});
+
+test('microphone monitor pass requires a selected and confirmed pair, lists the cuts and restores the whole pass after stopping',async()=>{
+ const f=await fixture();
+ try{
+  const {MicMonitorPass}=await import('../src/expert/MicMonitorPass');
+  Object.defineProperty(document,'hidden',{configurable:true,value:false});
+  f.dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};f.dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;};
+  const cut={hz:922,bandHz:1000,beforeDb:1,afterDb:-1};
+  let session='';
+  f.handle(async(path,options)=>{
+   const body=JSON.parse(options.body??'{}');
+   if(path.endsWith('/target')){assert.equal(body.bus,2);return {linked:true};}
+   if(path.endsWith('/arm')){assert.deepEqual(body,{token:'mic7',id:body.id,channel:7,bus:2,linked:true,confirm:true});session=body.id;return {active:true,cuts:[]};}
+   if(path.endsWith('/pulse')||path.endsWith('/stop')){assert.equal(body.id,session);return {active:path.endsWith('/pulse'),cuts:[cut],backupId:'all-bands'};}
+   if(path.endsWith('/preview'))return {token:'restore-all',changes:[{address:'/bus/1/geq/1k',before:-1,after:1}]};
+   if(path.endsWith('/report')){assert.deepEqual(body,{token:'mic7',id:session,name:'Room A',position:''});return {id:'saved-pass'};}
+   assert.equal(path,'/api/library/all-bands/apply');assert.deepEqual(body,{token:'restore-all',confirm:true});return {};
+  });
+  await f.render(<MicMonitorPass channel={7} name="Micro de mesure" outputs={2} values={{}} token="mic7" fresh canWrite/>);
+  assert.equal(f.requests.length,0);assert.ok(document.querySelector<HTMLButtonElement>('button')!.disabled);
+  const select=document.querySelector('select')!;assert.equal(select.options.length,3);
+  await f.React.act(async()=>{select.value='2';select.dispatchEvent(new f.dom.window.Event('change',{bubbles:true}));});
+  assert.ok(f.requests.every(r=>r.path.endsWith('/target')));
+  await f.click('Armer la correction · Bus 1–2');assert.match(document.body.textContent!,/1000 Hz/);
+  await f.click('Arrêter la correction · Bus 1–2');
+  const room=document.querySelector('input')!;
+  await f.React.act(async()=>{
+   Object.getOwnPropertyDescriptor(f.dom.window.HTMLInputElement.prototype,'value')!.set!.call(room,'Room A');
+   room.dispatchEvent(new f.dom.window.Event('input',{bubbles:true}));
+  });
+  await f.click('Enregistrer le relevé de retour');assert.match(document.body.textContent!,/Relevé enregistré/);
+  await f.click('Annuler toute la passe');assert.ok(document.querySelector('dialog'));
+  await f.click('Appliquer sur ma console');assert.match(document.body.textContent!,/Passe annulée/);
+  assert.equal(f.requests.filter(r=>r.path.endsWith('/apply')).length,1);
+ }finally{await f.close();}
+});
+
+test('hiding the armed microphone view stops the pass while its pulse is outstanding and a late reply cannot restart it',async()=>{
+ const f=await fixture();try{
+  const {MicMonitorPass}=await import('../src/expert/MicMonitorPass');
+  let hidden=false;Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});
+  let release!:(value:object)=>void;
+  f.handle(async path=>{
+   if(path.endsWith('/target'))return {linked:false};
+   if(path.endsWith('/pulse'))return new Promise<object>(resolve=>{release=resolve;});
+   return {active:path.endsWith('/arm'),cuts:[]};
+  });
+  await f.render(<MicMonitorPass channel={3} name="Voix" outputs={4} values={{}} token="mic3" fresh canWrite/>);
+  const select=document.querySelector('select')!;
+  await f.React.act(async()=>{select.value='4';select.dispatchEvent(new f.dom.window.Event('change',{bubbles:true}));});
+  await f.click('Armer la correction · Bus 4');
+  await f.React.act(async()=>{hidden=true;document.dispatchEvent(new f.dom.window.Event('visibilitychange'));});
+  assert.equal(f.requests.filter(r=>r.path.endsWith('/stop')).length,1);
+  await f.React.act(async()=>{hidden=false;release({active:true,cuts:[]});});
+  await f.wait(520);assert.equal(f.requests.filter(r=>r.path.endsWith('/pulse')).length,1);
+  assert.doesNotMatch(document.body.textContent!,/Correction armée/);
+ }finally{await f.close();}
+});

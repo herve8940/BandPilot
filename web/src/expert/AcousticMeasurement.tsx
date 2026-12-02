@@ -151,13 +151,17 @@ export function AcousticMeasurement({curve,onCurve}:{curve:AcousticPoint[]|null;
   {active&&<progress max={1} value={progress} aria-label={tx('Mesure au micro')}/>}
   {phase==='ready'&&<p role="status">{tx('Bruit de fond mesuré. Lance le bruit rose avant de démarrer la seconde mesure.')}</p>}
   {error&&<p role="alert">{tx(error)}</p>}
-  {curve&&<figure className="acoustic-curve">
+  {curve&&<AcousticCurve curve={curve} caption={tx(calibration.length?'Micro corrigé par le fichier de calibration':'Réponse incluant le microphone')}/>}
+ </section>;
+}
+
+export function AcousticCurve({curve,caption}:{curve:AcousticPoint[];caption?:string}){
+ return <figure className="acoustic-curve">
    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={tx('Réponse relative en dB')}>
     {[-30,-15,0,15,30].map(db=><g key={db}><line x1={20} x2={580} y1={y(db)} y2={y(db)}/><text x={0} y={y(db)+4}>{db}</text></g>)}
     <polyline points={curve.map(([hz,db])=>`${x(hz)},${y(db)}`).join(' ')}/>
     {[40,100,250,1000,4000,12500].map(hz=><text key={hz} x={x(hz)} y={height-2} textAnchor="middle">{hz}</text>)}
    </svg>
-   <figcaption>{tx('Réponse relative en dB')} · {tx(calibration.length?'Micro corrigé par le fichier de calibration':'Réponse incluant le microphone')}</figcaption>
-  </figure>}
- </section>;
+   <figcaption>{tx('Réponse relative en dB')}{caption&&' · '+caption}</figcaption>
+  </figure>;
 }

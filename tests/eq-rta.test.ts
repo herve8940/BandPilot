@@ -10,6 +10,7 @@ class Mixer extends EventEmitter{
  writesEnabled=false;mode='real';generation=0;connected=true;source=32;post=false;modelId:keyof typeof MIXER_MODELS='XR18';writes:Array<[number,boolean]>=[];reads:string[]=[];
  model(){return MIXER_MODELS[this.modelId];}status(){return {model:this.modelId,mode:this.mode,connected:this.connected,writesEnabled:this.writesEnabled};}connectionId(){return this.generation;}
  async query(a:string){this.reads.push(a);return {args:[a.endsWith('source')?this.source:this.post?1:0]};}
+ supports(){return true;}async readParameter(){return 0;}
  setRtaSource(n:number,p=false){this.source=n;this.post=p;this.writes.push([n,p]);}subscribeAnalysis(){}
 }
 function setup(){const mixer=new Mixer();let now=10000,busy=false;const rta=new EqRta(mixer as unknown as XR18,()=>busy,()=>now);return {mixer,rta,advance:(n:number)=>now+=n,block:(v:boolean)=>busy=v,frame:(bands=Array(100).fill(-42))=>mixer.emit('rta',{bands,at:now})};}
@@ -85,5 +86,29 @@ test('a monitor correction requires explicit control, fresh sustained data from 
   for(let i=0;i<7;i++){f.advance(360);f.frame(bands);}
   await assert.rejects(f.rta.correctRing(token,'admin',id,async(_bus,_link,_hz,check)=>{f.rta.stopRing(token,'admin',id);check();called++;}));
   assert.equal(called,1);
+ }finally{await f.rta.close();}
+});
+
+test('input observations are bound to the measured channel, selection, lease and recording time',async()=>{
+ const f=setup(),bands=Array(100).fill(-78);bands[55]=-25;
+ try{
+  const {token}=await f.rta.start({kind:'ch',n:8},false);
+  for(let i=0;i<7;i++){f.advance(400);f.frame(bands);}
+  const peaks=(await f.rta.read(token)).channelPeaks!;
+  assert.equal(peaks.length,1);await assert.rejects(f.rta.channelPeak(token,9,55));await assert.rejects(f.rta.channelPeak(token,8,48));
+  const observed=await f.rta.channelPeak(token,8,55);
+  f.advance(500);f.frame(Array(100).fill(-80));observed.check();
+  f.mixer.emit('osc-reply',{address:'/-stat/rta/pos',args:[1]});assert.throws(observed.check);
+  assert.deepEqual((await f.rta.read(token)).channelPeaks,[]);
+  for(let i=0;i<7;i++){f.advance(400);f.frame(bands);}
+  const routed=await f.rta.channelPeak(token,8,55);
+  f.mixer.emit('parameter',{address:'/ch/08/config/insrc',value:2});assert.throws(routed.check);
+  assert.deepEqual((await f.rta.read(token)).channelPeaks,[]);
+  for(let i=0;i<7;i++){f.advance(400);f.frame(bands);}
+  const next=await f.rta.channelPeak(token,8,55);
+  for(let i=0;i<6;i++){f.advance(5000);await f.rta.read(token);}
+  assert.throws(next.check);await assert.rejects(f.rta.channelPeak(token,8,55));
+  await f.rta.stop(token);const bus=await f.rta.start({kind:'bus',n:1},false);
+  assert.equal((await f.rta.read(bus.token)).channelPeaks,undefined);await assert.rejects(f.rta.channelPeak(bus.token,8,55));
  }finally{await f.rta.close();}
 });

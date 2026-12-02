@@ -2,7 +2,10 @@ import {busLinkAddress} from '../shared/monitor-pairs.js';
 import type {MixerProfile} from '../shared/mixer-models.js';
 import {foldLatin} from '../shared/latin-fold.js';
 import {validateTechRider,type TechRider} from '../shared/tech-rider.js';
-import {coachProcessingPreset} from './coach-presets.js';
+import {factoryStripPreset, factoryStyles} from './factory-strips.js';
+import {ELEMENT_NAMES} from '../shared/preset-recipe.js';
+import {validateProcessing,type ProcessingInput} from './processing.js';
+import {coachProcessingPreset,PROCESSING_PRESETS} from './coach-presets.js';
 import {COACH_SOUNDS,MONITOR_LISTENING,gainHeadroom,isCoachSound,isGainHeadroom,type CoachSound,type GainHeadroom,type MonitorListening} from '../shared/coach-sound.js';
 import {cleanMonitorValues, previewCleanMix, unusedInputValues} from './coach-cleanup.js';
 import {previewMixPreparationBackup} from './mix-preparation.js';
@@ -19,10 +22,10 @@ import type {LibraryStore} from './library-store.js';
  * Thresholds are STARTING points for signals gain-staged around -18 dBFS
  * average / -6 dBFS peaks: they are shown as such and must be refined by ear.
  */
-export type Family='voice'|'backing'|'guitar'|'bass'|'kick'|'snare'|'toms'|'cymbals'|'keys'|'edrums'|'track';
+export type Family='voice'|'backing'|'guitar'|'bass'|'kick'|'snare'|'toms'|'cymbals'|'keys'|'edrums'|'track'|'other';
 export type Source={id:string;label:string;group:string;family:Family;color:number;name:string;preset:string;pan:number;compThr:number|null;gateThr:number|null};
 const S=(id:string,label:string,group:string,family:Family,color:number,name:string,preset:string,pan:number,compThr:number|null,gateThr:number|null):Source=>({id,label,group,family,color,name,preset,pan,compThr,gateThr});
-export const SOURCES:Source[]=[
+const legacySources:Source[]=[
  S('lead-rock','Chant principal','Voix','voice',1,'Chant','lead-rock',0,-20,null),
  S('backing-vocal','Chœurs','Voix','backing',9,'Choeurs','backing-vocal',-15,-22,null),
  S('electric-rhythm','Guitare rythmique','Guitares','guitar',3,'Guit rythm','electric-rhythm',-35,-16,null),
@@ -45,6 +48,13 @@ export const SOURCES:Source[]=[
  S('keys','Clavier / piano','Claviers','keys',5,'Clavier','keys',20,-20,null),
  S('backing-track','Backing track (depuis l’ordinateur)','Ordinateur','track',7,'Backing','backing-track',0,null,null)
 ];
+const groups:Record<string,Family>={'Voix':'voice','Guitare':'guitar','Clavier':'keys','Basse':'bass'};
+const drumFamilies:Record<string,Family>={'kick-out':'kick','kick-in':'kick','snare-bottom':'snare','brush-snare':'snare',ride:'cymbals','overhead-full':'cymbals'};
+export const SOURCES:Source[]=[...legacySources,...PROCESSING_PRESETS.filter(p=>!legacySources.some(s=>s.id===p.id)).map(p=>{
+ const family=drumFamilies[p.id]??groups[p.instrument]??'other';
+ const label=ELEMENT_NAMES[p.id]??p.name;
+ return S(p.id,label,p.instrument,family,7,label.slice(0,12).trim(),p.id,0,p.compressor.enabled?-18:null,null);
+})];
 export const source=(id:string)=>{const s=SOURCES.find(s=>s.id===id);if(!s)throw Error('Instrument inconnu : '+id);return s;};
 /** Monitor (in-ear / wedge) starting mix by musician role, in dB of pre-fader send. */
 export type Role='chant'|'guitare'|'basse'|'batterie'|'clavier';
@@ -57,11 +67,11 @@ export const ROLES:{id:Role;label:string;color:number;hint:string}[]=[
 ];
 const OFF=-90;
 export const MONITOR_RECIPES:Record<Role,Record<Family,number>>={
- chant:   {voice:-3, backing:-10,guitar:-16,bass:-14,kick:-10,snare:-14,toms:-24,cymbals:-26,keys:-14,edrums:-10,track:-12},
- guitare: {voice:-8, backing:-15,guitar:-12,bass:-14,kick:-10,snare:-12,toms:-24,cymbals:-26,keys:-16,edrums:-10,track:-12},
- basse:   {voice:-10,backing:-18,guitar:-16,bass:-4, kick:-5, snare:-10,toms:-20,cymbals:-26,keys:-18,edrums:-6,track:-12},
- batterie:{voice:-8, backing:-18,guitar:-15,bass:-5, kick:-6, snare:-14,toms:-22,cymbals:OFF,keys:-18,edrums:-4,track:-12},
- clavier: {voice:-8, backing:-14,guitar:-15,bass:-12,kick:-10,snare:-12,toms:-24,cymbals:-26,keys:-4, edrums:-10,track:-12}
+ chant:   {voice:-3, backing:-10,guitar:-16,bass:-14,kick:-10,snare:-14,toms:-24,cymbals:-26,keys:-14,edrums:-10,track:-12,other:OFF},
+ guitare: {voice:-8, backing:-15,guitar:-12,bass:-14,kick:-10,snare:-12,toms:-24,cymbals:-26,keys:-16,edrums:-10,track:-12,other:OFF},
+ basse:   {voice:-10,backing:-18,guitar:-16,bass:-4, kick:-5, snare:-10,toms:-20,cymbals:-26,keys:-18,edrums:-6,track:-12,other:OFF},
+ batterie:{voice:-8, backing:-18,guitar:-15,bass:-5, kick:-6, snare:-14,toms:-22,cymbals:OFF,keys:-18,edrums:-4,track:-12,other:OFF},
+ clavier: {voice:-8, backing:-14,guitar:-15,bass:-12,kick:-10,snare:-12,toms:-24,cymbals:-26,keys:-4, edrums:-10,track:-12,other:OFF}
 };
 /** Own instrument: clearly in front of everything else. */
 export const OWN_LEVEL=-3;
@@ -71,7 +81,7 @@ export function monitorRecipes(listening?:MonitorListening):typeof MONITOR_RECIP
 /** Acoustic kit mics follow the listening recipe rather than a blanket own-instrument boost. */
 export function monitorLevel(role:Role,family:Family,own:boolean,listening?:MonitorListening){return own&&!(role==='batterie'&&family!=='edrums')?OWN_LEVEL:monitorRecipes(listening)[role][family];}
 export type Musician={name:string;bus:number;role:Role|'unknown';channels:number[]};
-export type Input={channel:number;source:string;name:string};
+export type Input={channel:number;source:string;name:string;voicing?:string;fine?:ProcessingInput};
 export type Calibration={peakDb:number;gainDb:number|null;bleedDb?:number;at:string};
 export type CoachProfile={version:1;sound?:CoachSound;headroom?:GainHeadroom;inputs:Input[];completed:string[];musicians?:Musician[];calibration?:Record<string,Calibration>;tech?:TechRider};
 export const STEPS=[
@@ -105,7 +115,7 @@ export const TEMPLATES:{id:string;label:string;description:string;inputs:Input[]
   inputs:[I(1,'lead-rock'),I(2,'backing-vocal'),I(3,'acoustic-guitar'),I(4,'keys'),I(5,'bass-di')]}
 ];
 export const GROUP_TEMPLATE:Input[]=TEMPLATES[0]!.inputs;
-const ROLE_OF:Record<Family,Role>={voice:'chant',backing:'chant',guitar:'guitare',bass:'basse',kick:'batterie',snare:'batterie',toms:'batterie',cymbals:'batterie',edrums:'batterie',keys:'clavier',track:'clavier'};
+const ROLE_OF:Partial<Record<Family,Role>>={voice:'chant',backing:'chant',guitar:'guitare',bass:'basse',kick:'batterie',snare:'batterie',toms:'batterie',cymbals:'batterie',edrums:'batterie',keys:'clavier',track:'clavier'};
 /** One musician per player: the lead singer, each guitar, the bassist, the whole kit, keys. Max 6 buses. */
 export function suggestMusicians(inputs:Input[],maxBuses=6):Musician[]{
  const out:Musician[]=[];
@@ -115,7 +125,7 @@ export function suggestMusicians(inputs:Input[],maxBuses=6):Musician[]{
    continue;
   }
   const s=source(i.source),role=ROLE_OF[s.family];
-  if(s.family==='backing'||s.family==='track')continue;
+  if(!role||s.family==='backing'||s.family==='track')continue;
   const shared=role==='batterie'||role==='basse'||role==='clavier'?out.find(m=>m.role===role):undefined;
   if(shared){shared.channels.push(i.channel);continue;}
   if(out.length>=maxBuses)continue;
@@ -138,6 +148,10 @@ export function validateProfile(value:unknown,mixer?:MixerProfile):CoachProfile 
  // Keep the musician's Unicode label; channelValues converts it with consoleName
  // at the hardware boundary. Match the form's 12-character limit, not UTF-8 bytes.
  for(const i of p.inputs)if(!i||!Number.isInteger(i.channel)||i.channel<first||i.channel>last||(!(mixer&&i.source==='')&&!SOURCES.some(s=>s.id===i.source))||typeof i.name!=='string'||!i.name.trim()||i.name.length>(mixer?40:12)||/[\x00-\x1f\x7f]/.test(i.name))throw Error('Source, canal 1 à 16 et nom de 12 caractères maximum requis');
+ for(const i of p.inputs){
+  if(i.voicing!==undefined&&!factoryStyles(source(i.source).preset).some(s=>s.id===i.voicing))throw Error('Style incompatible avec cet élément.');
+  if(i.fine!==undefined)processingCommands(1,validateProcessing(i.fine));
+ }
  if(p.musicians!==undefined){
   if(!Array.isArray(p.musicians)||p.musicians.length>6)throw Error('6 musiciens maximum (un bus chacun)');
   if(new Set(p.musicians.map(m=>m.bus)).size!==p.musicians.length)throw Error('Un bus différent par musicien');
@@ -177,7 +191,7 @@ export function gainProposal(peakDb:number,gainDb:number|null,min=-12,max=60,hea
  return {state:wanted>0?'raise':'lower',deltaDb:target-gainDb,targetGainDb:target,title:wanted>0?'Signal trop faible':'Signal trop fort',message:`Niveau max mesuré : ${fmt(half(peakDb))}. Je propose ${fmt(target-gainDb)} de gain (${fmt(gainDb)} → ${fmt(target)}), puis une nouvelle mesure.${Math.abs(wanted)>Math.abs(target-gainDb)?' On y va par étapes pour éviter un coup de volume dans les retours.':''}`};
 }
 /** Compressor starts this many dB under the measured peak, per family (gentler on cymbals). */
-export const COMP_UNDER_PEAK:Record<Family,number>={voice:8,backing:8,guitar:6,bass:8,kick:6,snare:6,toms:6,cymbals:4,keys:6,edrums:6,track:6};
+export const COMP_UNDER_PEAK:Record<Family,number>={voice:8,backing:8,guitar:6,bass:8,kick:6,snare:6,toms:6,cymbals:4,keys:6,edrums:6,track:6,other:6};
 export function thresholdsFrom(src:Source,peakDb:number,bleedDb?:number,sound?:CoachSound){
  const clamp=(v:number,lo:number,hi:number)=>half(Math.max(lo,Math.min(hi,v)));
  if(sound==='natural'){
@@ -277,11 +291,13 @@ export class SoundCoach {
  }
  /** Every value needed for one instrument, in human units (converted by preview). */
  static channelValues(i:Input,measured?:{compThrDb:number|null;gateThrDb:number|null},sound?:CoachSound,headroom?:GainHeadroom,usbPlayback=true){
-  const s=source(i.source),p=coachProcessingPreset(s.preset,sound),prefix=`/ch/${String(i.channel).padStart(2,'0')}`;
-  const thresholds=measured??(sound==='natural'?thresholdsFrom(s,gainHeadroom(headroom).targetPeakDb,undefined,sound):{compThrDb:s.compThr,gateThrDb:s.gateThr});
+  const s=source(i.source),style=i.voicing??sound??'live-rock',p=factoryStripPreset(s.preset,style==='natural'?'natural':'live-rock',['natural','live-rock'].includes(style)?undefined:style),prefix=`/ch/${String(i.channel).padStart(2,'0')}`;
+  const thresholds=measured??(style==='natural'?thresholdsFrom(s,gainHeadroom(headroom).targetPeakDb,undefined,'natural'):{compThrDb:s.compThr,gateThrDb:s.gateThr});
   const comp=thresholds.compThrDb,gate=thresholds.gateThrDb;
   const preset={hpfHz:p.hpfHz,eq:p.eq,compressor:{...p.compressor,thresholdDb:comp,enabled:p.compressor.enabled&&s.compThr!==null},gate:{...p.gate,thresholdDb:gate,enabled:p.gate.enabled&&s.gateThr!==null}};
-  const {values:wire}=processingCommands(i.channel,preset);
+  const fine=i.fine;
+  const processing=fine?{...fine,compressor:{...fine.compressor,thresholdDb:fine.compressor.thresholdDb??comp},gate:{...fine.gate,thresholdDb:fine.gate.thresholdDb??gate}}:preset;
+  const {values:wire}=processingCommands(i.channel,processing);
   const values:Record<string,Value>={};for(const [a,v] of Object.entries(wire))values[a]=fromWire(a,v);
   values[prefix+'/config/name']=consoleName(i.name);values[prefix+'/config/color']=s.color;
   values[prefix+'/dyn/knee']=2;values[prefix+'/dyn/det']='RMS';values[prefix+'/dyn/auto']=0;values[prefix+'/dyn/mix']=100;
@@ -439,6 +455,17 @@ export class SoundCoach {
   if(cal[String(channel)]!.bleedDb===undefined)delete cal[String(channel)]!.bleedDb;
   this.saveProfile({...p,calibration:cal},true);
  }
+ /** Keep the estimate shown in the gain step consistent with the strip's style and explicit thresholds. */
+ private measuredThresholds(i:Input,peak:number,bleed:number|undefined,sound?:CoachSound){
+  const s=source(i.source),style=i.voicing??sound??'live-rock';
+  const base=thresholdsFrom(s,peak,bleed,style==='natural'?'natural':'live-rock');
+  if(!i.fine&&!i.voicing)return base;
+  const p=i.fine??factoryStripPreset(s.preset,style==='natural'?'natural':'live-rock',['natural','live-rock'].includes(style)?undefined:style);
+  const automatic=thresholdsFrom({...s,compThr:0,gateThr:0},peak,bleed);
+  return {compThrDb:p.compressor.enabled?p.compressor.thresholdDb??base.compThrDb??automatic.compThrDb:null,
+   gateThrDb:p.gate.enabled?p.gate.thresholdDb??base.gateThrDb??automatic.gateThrDb:null,
+   note:p.gate.enabled&&p.gate.thresholdDb===null?automatic.note:''};
+ }
  /** Per input: current gain, measured peak/bleed, whether the measure still matches the gain, thresholds. */
  async calibrationStatus(options:{sound?:unknown;headroom?:unknown}={}){
   if(options.sound!==undefined&&!isCoachSound(options.sound))throw Error('Profil sonore inconnu');
@@ -448,8 +475,8 @@ export class SoundCoach {
    const c=p.calibration?.[String(i.channel)],s=source(i.source);let gainDb:number|null=null,read=false;
    try{gainDb=(await this.currentGain(i.channel)).gainDb;read=true;}catch{gainDb=null;}
    const valid=!!c&&read&&(c.gainDb===null?gainDb===null:gainDb!==null&&Math.abs(c.gainDb-gainDb)<.3)&&(headroom===undefined||Math.abs(c.peakDb-gainHeadroom(headroom).targetPeakDb)<=GAIN_OK_WINDOW);
-   out.push({channel:i.channel,name:i.name,source:i.source,gainDb,peakDb:c?.peakDb??null,bleedDb:c?.bleedDb??null,measuredAt:c?.at??null,valid,needsBleed:s.gateThr!==null,
-    state:!c?'todo':valid?'ok':'stale',thresholds:c&&valid?thresholdsFrom(s,c.peakDb,c.bleedDb,sound):null});
+   out.push({channel:i.channel,name:i.name,source:i.source,gainDb,peakDb:c?.peakDb??null,bleedDb:c?.bleedDb??null,measuredAt:c?.at??null,valid,needsBleed:i.fine?i.fine.gate.enabled&&i.fine.gate.thresholdDb===null:s.gateThr!==null,
+    state:!c?'todo':valid?'ok':'stale',thresholds:c&&valid?this.measuredThresholds(i,c.peakDb,c.bleedDb,sound):null});
   }
   return out;
  }
@@ -476,7 +503,7 @@ export class SoundCoach {
   if((fam==='edrums'||fam==='keys')&&(decision.state==='raise'||decision.state==='limit')&&(decision.targetGainDb??gainDb??0)>LINE_GAIN_ADVICE_DB)
    decision.message+=` ${fam==='edrums'?'Une batterie électronique':'Un clavier'} sort un signal « ligne » : au-delà de +${LINE_GAIN_ADVICE_DB} dB de gain, monte plutôt le volume de sortie de ${fam==='edrums'?'son module (Master / Output)':'l’instrument'}, puis remesure. Le son sera plus propre (moins de souffle).`;
   if(decision.state==='ok'&&fromMixer)return {report,decision,gainDb,proposal:null};
-  if(decision.state==='ok'){const old=this.profile().calibration?.[String(channel)];this.storeCalibration(channel,{peakDb:report.maximumDb!,gainDb,bleedDb:old&&old.gainDb===gainDb?old.bleedDb:undefined});return {report,decision,gainDb,proposal:null,thresholds:thresholdsFrom(source(input.source),report.maximumDb!,undefined,this.profile().sound)};}
+  if(decision.state==='ok'){const old=this.profile().calibration?.[String(channel)];this.storeCalibration(channel,{peakDb:report.maximumDb!,gainDb,bleedDb:old&&old.gainDb===gainDb?old.bleedDb:undefined});return {report,decision,gainDb,proposal:null,thresholds:this.measuredThresholds(input,report.maximumDb!,undefined,this.profile().sound)};}
   if(!address||decision.targetGainDb===null||decision.targetGainDb===gainDb)return {report,decision,gainDb,proposal:null};
   const plan=await this.control.preview({[address]:decision.targetGainDb},false,guards,undefined,expectedGain,undefined,fromMixer?identity:undefined);
   return {report,decision,gainDb,proposal:{...plan,title:`Gain de ${input.name} : ${decision.deltaDb>0?'+':''}${String(decision.deltaDb).replace('.',',')} dB`,explanation:`${decision.message} Seul le gain du préampli de cette entrée change. Le 48 V n’est pas touché. Baisse le volume des retours si un musicien porte ses in-ear.`,inputs:[`${input.name} (entrée ${channel})`]}};
@@ -490,7 +517,7 @@ export class SoundCoach {
   const bleed=report.maximumDb!;
   if(bleed>status.peakDb!-3)return {report,thresholds:null,message:'Le niveau mesuré ressemble à l’instrument lui-même. Pendant cette mesure, cet instrument doit se taire et les autres jouer.'};
   this.storeCalibration(channel,{bleedDb:bleed});
-  return {report,thresholds:thresholdsFrom(source(input.source),status.peakDb!,bleed,this.profile().sound)};
+  return {report,thresholds:this.measuredThresholds(input,status.peakDb!,bleed,this.profile().sound)};
  }
  async measure(channel:number,durationMs=4500,fromMixer=false){
   if(fromMixer&&(!Number.isInteger(channel)||channel<1||channel>this.xr.model().channels))throw Error('Entrée indisponible');

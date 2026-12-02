@@ -1,0 +1,52 @@
+/** Runs in the packaged application's isolated XR18 simulation. */
+module.exports=async function checkChannelLibrary(win,wait){
+ const run=script=>win.webContents.executeJavaScript(script);
+ const click=async(selector,label)=>{
+  const match='[...document.querySelectorAll('+JSON.stringify(selector)+')].find(b=>b.textContent.trim()==='+JSON.stringify(label)+'&&!b.disabled)';
+  await wait('!!('+match+')');await run(match+'.click()');
+ };
+ await wait('!!document.querySelector(\'button[title="Sauvegarder ou rappeler une scène"]\')');
+ await run('document.querySelector(\'button[title="Sauvegarder ou rappeler une scène"]\').click()');
+ await wait("!!document.querySelector('.scene-import-toolbar input')");
+ const text='/preamp +0.0 OFF OFF ON 125\n/eq ON\n/eq/1 PEQ 500 -3 1\n/mix ON -5 ON +0\n';
+ await run("(()=>{const i=document.querySelector('.scene-import-toolbar input'),d=new DataTransfer();d.items.add(new File(["+JSON.stringify(text)+"],'Offline.CHN',{type:'text/plain'}));i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}));})()");
+ await wait("!!document.querySelector('.preset-row .preset-card-actions button[aria-expanded]:not(:disabled)')");
+ const original=await run("fetch('/api/library').then(r=>r.json()).then(es=>fetch('/api/library/'+es.find(e=>e.name==='Offline').id+'/chn/original')).then(r=>r.json())");
+ if(original.content!==text)throw Error('Original channel file changed');
+ await click('.preset-card-actions button','Restaurer');
+ await run("const box=document.querySelector('.preset-recall input[type=checkbox]');box.click()");
+ await click('.preset-recall button','Prévisualiser le preset…');
+ await wait("!!document.querySelector('.coach-dialog[open]')");
+ await run("document.querySelector('.coach-dialog button.primary').click()");
+ await wait("!document.querySelector('.coach-dialog') && !!document.querySelector('.scene-msg')?.textContent.includes('Preset appliqué')");
+ await click('.library-section button','Revenir au réglage précédent');
+ await wait("!!document.querySelector('.coach-dialog[open]')");
+ await run("document.querySelector('.coach-dialog button.primary').click()");
+ await wait("!document.querySelector('.coach-dialog')");
+ await run("document.querySelector('.kit-builder').open=true;const k=document.querySelector('.kit-builder select');k.value='drums';k.dispatchEvent(new Event('change',{bubbles:true}))");
+ await wait("document.querySelectorAll('.kit-row > label:first-child input[type=checkbox]').length===9");
+ await run("document.querySelector('.kit-row > label:first-child input[type=checkbox]').click()");
+ await click('.kit-builder button','Enregistrer le kit sélectionné');
+ await wait("!!document.querySelector('.scene-msg')?.textContent.includes('Kit enregistré')");
+ const kit=await run("fetch('/api/library').then(r=>r.json()).then(es=>es.find(e=>e.kind==='channel-kit'))");
+ if(kit.data.rows.length!==8||kit.data.rows[0].channel!==2)throw Error('Partial kit ignored selection');
+ await click('.kit-builder button','Prévisualiser les tranches cochées');
+ await wait("!!document.querySelector('.coach-dialog[open]')");
+ await run("document.querySelector('.coach-dialog button.primary').click()");
+ await wait("!document.querySelector('.coach-dialog') && !!document.querySelector('.scene-msg')?.textContent.includes('Preset appliqué')");
+ const pick=async(label,value)=>{
+  await run("(()=>{const label=[...document.querySelectorAll('.preset-workshop label')].find(l=>l.firstChild?.textContent.trim()==="+JSON.stringify(label)+");const s=label.querySelector('select');s.value="+JSON.stringify(value)+";s.dispatchEvent(new Event('change',{bubbles:true}));})()");
+ };
+ await pick('Instrument','Cordes pincées');await pick('Élément','harp');
+ await run("document.querySelector('.preset-workshop .instrument-fine').open=true");
+ await wait("!!document.querySelector('.preset-workshop .instrument-fine input[type=number]')");
+ await run("(()=>{const field=document.querySelector('.preset-workshop .instrument-fine input[type=number]');field.value='91';field.dispatchEvent(new FocusEvent('focusout',{bubbles:true}));})()");
+ await wait("document.querySelector('.preset-workshop .instrument-fine summary')?.textContent.includes('Personnalisé')");
+ await click('.preset-workshop button','Sauvegarder le preset');
+ const {toWire}=await import('../dist/src/parameters.js');
+ const hpf=toWire('/ch/01/preamp/hpf',91);
+ await wait("fetch('/api/library').then(r=>r.json()).then(rows=>rows.some(p=>p.kind==='channel-preset'&&p.name.includes('Harpe')&&p.data.values['preamp/hpon']===1&&Math.abs(p.data.values['preamp/hpf']-"+hpf+")<0.00001))");
+ const coach=await run("fetch('/api/coach').then(r=>r.json())");
+ if(!coach.sources.some(s=>s.id==='harp')||new Set(coach.sources.map(s=>s.preset)).size<67)throw Error('Missing guided instrument');
+ console.log('Packaged channel library: CHN import, original export, HPF-only recall, undo, partial drum kit, custom harp HPF and guided catalog passed.');
+};

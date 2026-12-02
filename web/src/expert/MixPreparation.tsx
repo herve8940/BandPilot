@@ -34,11 +34,19 @@ function useMixPreparation({canWrite,mode}:Common){
  return {result,busy,prepare,run};
 }
 
+import {defaultGainScope,GAIN_TARGETS} from '../../../shared/gain-scope';
+import {useMixerModel} from '../MixerModel';
+import {armLiveGain,liveGainScope,stopLiveGain,useLiveGain} from './live-gain-session';
 export function GainCompensationPanel(props:Common&{channel:number}){
  const {channel,model,canWrite}=props;
  const [delta,setDelta]=useState('-2'),[includeShared,setIncludeShared]=useState(false),[affected,setAffected]=useState<number[]>([]);
  const view=useMixPreparation(props);
- const gain=Number(delta);
+ const gain=Number(delta),global=useLiveGain();
+ const channels=useMixerModel().channels;
+ const [draft,setDraft]=useState(defaultGainScope);
+ const scope=global?liveGainScope():draft;
+ const targetNames={main:'Façade',sends:'Envois avant fader',gate:'Gate',compressor:'Compresseur'};
+ const [globalError,setGlobalError]=useState('');
  return <details className="mix-preparation">
   <summary>{tx('Gain compensé')}</summary>
   <p>{tx('Prépare un changement de gain sur ce canal et compense son fader, ses envois avant fader et les seuils actifs. Le niveau pris à la source pour l’enregistrement peut changer.')}</p>
@@ -51,6 +59,16 @@ export function GainCompensationPanel(props:Common&{channel:number}){
    'Vérifie la source, les seuils et les niveaux compensés. Écoute le résultat à faible niveau après application.',p=>setAffected((p as Plan&{affectedChannels?:number[]}).affectedChannels??[channel])
   )}>{tx('Prévisualiser la sélection')}</button>
   {view.result}
+  <label><input type="checkbox" checked={global} disabled={!canWrite&&!global} onChange={async e=>{
+   setGlobalError('');if(!e.target.checked){setDraft(liveGainScope());stopLiveGain();return;}
+   try{await armLiveGain(model,draft);}catch(error){setGlobalError((error as Error).message);}
+  }}/>{tx('Compenser les gains sur toutes les entrées de cette session')}</label>
+  <fieldset disabled={global}><legend>{tx('Réglages du mode global')}</legend>
+   {GAIN_TARGETS.map(t=><label key={t}><input type="checkbox" checked={scope.targets.includes(t)} onChange={e=>setDraft({...scope,targets:e.target.checked?[...scope.targets,t]:scope.targets.filter(s=>s!==t)})}/>{tx(targetNames[t])}</label>)}
+   <details><summary>{tx('Entrées exclues de la compensation')} ({scope.excluded.length})</summary>{Array.from({length:channels},(_,i)=>i+1).map(ch=><label key={ch}><input type="checkbox" checked={scope.excluded.includes(ch)} onChange={e=>setDraft({...scope,excluded:e.target.checked?[...scope.excluded,ch]:scope.excluded.filter(n=>ch!==n)})}/>{tx('Canal')} {ch}</label>)}</details>
+  </fieldset>
+  {globalError&&<p role="alert">{tx(globalError)}</p>}
+  {global&&<p>{tx('Le mode global compense aussi les canaux qui partagent le préampli. Il se désactive à la reconnexion.')}</p>}
  </details>;
 }
 

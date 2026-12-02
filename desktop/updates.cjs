@@ -93,11 +93,11 @@ async function launchInstall(plan,directory){
 }
 function detached(command,args){return new Promise((resolve,reject)=>{const child=spawn(command,args,{detached:true,stdio:'ignore',windowsHide:true});child.once('error',reject);child.once('spawn',()=>{child.unref();resolve();});});}
 
-function createUpdates({app,dataPath,smoke=false,platform=process.platform,arch=process.arch,env=process.env,notify=()=>{},diagnostic=()=>{},fetcher=fetch,prepare=prepareInstall,install=launchInstall,downloadFile=download}){
+function createUpdates({app,dataPath,smoke=false,channel=require('../package.json').bandpilotChannel,platform=process.platform,arch=process.arch,env=process.env,notify=()=>{},diagnostic=()=>{},fetcher=fetch,prepare=prepareInstall,install=launchInstall,downloadFile=download}){
  const directory=path.join(dataPath,'updates'),preference=path.join(dataPath,'updates.json'),receipt=path.join(directory,'install.json');
  let automatic=true;try{const saved=JSON.parse(fs.readFileSync(preference,'utf8'));if(typeof saved.automatic==='boolean')automatic=saved.automatic;}catch{}
  let state={available:false,current:app.getVersion(),automaticEnabled:automatic,phase:'idle'},checking,downloading,controller,plan,lastCheck=0;
- const enabled=!smoke&&!!app.isPackaged;
+ const enabled=!smoke&&!!app.isPackaged&&channel!=='local-dev';
  const markSuccessfulStart=async()=>{
   if(!enabled)return;
   try{

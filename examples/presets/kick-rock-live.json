@@ -1,0 +1,59 @@
+{
+  "kind": "channel-preset",
+  "name": "Kick rock live",
+  "data": {
+    "format": "bandpilot-channel-preset",
+    "version": 1,
+    "model": "XR18",
+    "sourceChannel": 1,
+    "sections": [
+      "eq",
+      "compressor",
+      "gate",
+      "hpf"
+    ],
+    "values": {
+      "preamp/hpon": 1,
+      "preamp/hpf": 0.5372435736804817,
+      "eq/on": 1,
+      "eq/1/type": 2,
+      "eq/1/f": 0.3656366710026855,
+      "eq/1/g": 0.4,
+      "eq/1/q": 0.6046566457153273,
+      "eq/2/type": 2,
+      "eq/2/f": 0.5801208964980813,
+      "eq/2/g": 0.4666666666666667,
+      "eq/2/q": 0.5818300704761983,
+      "eq/3/type": 2,
+      "eq/3/f": 0.7347066608853082,
+      "eq/3/g": 0.5666666666666667,
+      "eq/3/q": 0.6566510978626312,
+      "eq/4/type": 4,
+      "eq/4/f": 0.884404171258448,
+      "eq/4/g": 0.55,
+      "eq/4/q": 0.7202871642982533,
+      "dyn/on": 1,
+      "dyn/mode": 0,
+      "dyn/ratio": 5,
+      "dyn/attack": 0.1,
+      "dyn/release": 0.4481535196957681,
+      "dyn/mgain": 0,
+      "gate/on": 0,
+      "gate/mode": 1,
+      "gate/attack": 0.041666666666666664,
+      "gate/hold": 0.7204119982655924,
+      "gate/release": 0.5360848295232696,
+      "gate/range": 0.15789473684210525
+    },
+    "classification": {
+      "instrument": "Voix",
+      "element": "Chant principal",
+      "style": "Rock live"
+    },
+    "notes": {
+      "microphone": "Micro dynamique cardioïde",
+      "placement": "Devant la bouche, avec une distance régulière. Oriente le rejet vers le retour.",
+      "reason": "Nettoyer les graves et faire ressortir les paroles."
+    }
+  }
+}

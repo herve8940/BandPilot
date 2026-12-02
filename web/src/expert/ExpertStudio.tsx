@@ -1,3 +1,5 @@
+import {McuMode,McuPanel} from './McuPanel';
+import {RadioLevel,RadioSettings} from './Wireless';
 import {FineFaders} from '../xair/meter-preferences';
 import {DeskFinder,type DeskDestination} from './DeskFinder';
 import {GainFader,useGainFaders} from './GainFaders';
@@ -56,6 +58,7 @@ function eqPath(values: Values, prefix: string) {
 
 export function ExpertStudio({ canWrite, initialStrip, selectedChannel, onSelectChannel, simulation = false }: { initialStrip?:string; simulation?: boolean; canWrite: boolean; selectedChannel?: number; onSelectChannel?: (n: number) => void }) {
   const {ALL,MAIN,OUTPUTS,INPUTS,BUSES,FXSENDS,model}=useAirStrips();
+  const [mcuMode,setMcuMode]=useState(false);
   const live = useLiveMixer();
   const { values, set:setDirect, confirmed, online, message, messageKind, clearMessage } = live;
   const [view, setView] = useState<View>(() => { try { return VIEWS.find(v=>v.id===localStorage.getItem("xr18-expert-view"))?.id || "channel"; } catch { return "channel"; } });
@@ -125,7 +128,7 @@ export function ExpertStudio({ canWrite, initialStrip, selectedChannel, onSelect
   };
   const channelProps = { ...props, canWrite: writable && !(rehearsal && strip.kind === "lr") };
 
-  return <section className="xs2 xs3 xs-expert-desk" aria-label={tx("Mode Expert")}>
+  return <McuMode.Provider value={mcuMode}><section className="xs2 xs3 xs-expert-desk" aria-label={tx("Mode Expert")}>
     <header className="xs2-head">
       <nav ref={tabsRef} className="xs2-tabs" aria-label={tx("Vues du mode Expert")}>
         {VIEWS.map(v => <button key={v.id} type="button" className={view === v.id ? "on" : ""} aria-current={view === v.id ? "page" : undefined} onClick={() => go(v.id)}>
@@ -147,6 +150,10 @@ export function ExpertStudio({ canWrite, initialStrip, selectedChannel, onSelect
       {view==="channel"&&strip.kind==="ch"&&<QuickGang key={strip.id} channel={Number(strip.short)} strips={INPUTS.filter(s=>s.kind==="ch").map(s=>({id:s.id,number:Number(s.short),name:stripName(s,values)}))}/>}
       {view === "channel" && <FocusedChannel {...channelProps} select={select} step={processor} setStep={setProcessor} />}
 
+      <div hidden={view!=='midi'}>
+       <label>{tx('Protocole MIDI')} <select value={mcuMode?'mcu':'generic'} onChange={e=>setMcuMode(e.target.value==='mcu')}><option value="generic">{tx('MIDI générique')}</option><option value="mcu">X-Touch · Mackie Control</option></select></label>
+       {mcuMode&&<McuPanel key={model.id+simulation} values={values} set={set} selected={strip.kind==='ch'?Number(strip.short):0} channels={model.channels} buses={model.buses} rehearsal={rehearsal} onMix={setLayer} select={ch=>{setSelectedId('ch'+ch);onSelectChannel?.(ch);}} writable={writable}/>}
+      </div>
       {view==='midi'&&<MidiControls values={values} set={set} canWrite={writable} openInitially mode={simulation?'simulation':'real'}/>}
       {view==='console'&&<ConsoleCommands key={`commands:${model.id}:${simulation}`} canWrite={writable} mode={simulation?'simulation':'real'}/>}
       {view==='console'&&<GroupedAdjustments key={`${model.id}:${simulation}`} model={model.id} canWrite={writable} mode={simulation?'simulation':'real'} onSpill={spill.show}/>}
@@ -154,6 +161,7 @@ export function ExpertStudio({ canWrite, initialStrip, selectedChannel, onSelect
 
       {(view === "channel" || view === "console") && strip.kind === "ch" && <ChannelPresetActions key={`presets:${model.id}:${strip.id}:${simulation}`} channel={Number(strip.short)} name={stripName(strip,values)} model={model.id} online={online} canWrite={writable} mode={simulation?'simulation':'real'}/>}
       {(view==='channel'||view==='console')&&strip.kind==='ch'&&<GainCompensationPanel key={`gain:${model.id}:${strip.id}:${simulation}`} model={model.id} channel={Number(strip.short)} canWrite={writable} mode={simulation?'simulation':'real'}/>}
+      {(view==='console'||view==='channel')&&strip.kind==='ch'&&<RadioSettings channel={Number(strip.short)}/>}
       {view==='analysis'&&<RoomEqPanel key={`${model.id}:${simulation}`} model={model.id} outputs={model.monitorOutputs} canWrite={writable} mode={simulation?'simulation':'real'}/>}
       {view === "surface" && <SurfaceEditor mode={simulation?'simulation':'real'} key={model.id} values={values} set={setDirect} canWrite={writable} rehearsal={rehearsal} openChannel={s=>props.open(s,'channel')}/> }
       {view === "console" && <ChannelPage {...channelProps} select={select} />}
@@ -170,7 +178,7 @@ export function ExpertStudio({ canWrite, initialStrip, selectedChannel, onSelect
         }}/>
     </div>
     {view !== "recording" && <RecordingDock open={() => go("recording")} />}
-  </section>;
+  </section></McuMode.Provider>;
 }
 
 function Lock() { return <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>; }
@@ -218,7 +226,7 @@ function ConsoleView({ manualLayer,setLayer,groupsOnly,setGroupsOnly,mode, spill
           return <div key={s.id} role="listitem" className={`xs2-strip${s.id === strip.id ? " sel" : ""}${used(s) ? "" : " idle"}`} onClick={() => select(s)}>
             <i className="tag" style={{ background: color(s) }} />
             <button type="button" className="name" onClick={() => { select(s); document.getElementById("expert-channel-parameters")?.scrollIntoView({ block: "start" }); }} title={tx(`Paramètres de ${stripName(s, values)}`)}>{stripName(s, values)}</button>
-            <span className="ch">{tx(s.short)}</span>
+            <span className="ch">{tx(s.short)}</span>{s.kind==='ch'&&<RadioLevel channel={Number(s.short)}/>}
             {!customBank?.compactStrips&&<>{showModule("input")&&<div className="expert-strip-overview"><span>{tx(gain ? `${gain.label.split(" ")[0]} ${(gain.lo + num(values, gain.address) * (gain.hi - gain.lo)).toFixed(0)} dB` : "—")}</span>{s.kind === "ch" && <span>{tx("Gate ")}{tx(num(values, `${s.prefix}/gate/on`) === 1 ? "ON" : "OFF")}</span>}</div>}
             {showModule("eq")&&available("eq",s)&&<button type="button" className="strip-inspect" aria-label={tx("Égaliseur")+" · "+stripName(s,values)} title={tx("Égaliseur")} onClick={e=>{e.stopPropagation();inspect(s,"eq");}}><svg className="eq" viewBox="0 0 60 26" aria-hidden="true"><path d="M0 13 H60" stroke="#485269"/><path d={eqPath(values,s.prefix)} fill="none" stroke={color(s)} strokeWidth="1.6"/></svg></button>}
             {showModule("comp")&&available("comp",s)&&<button type="button" className="strip-inspect dyn" aria-label={tx("Compresseur")+" · "+stripName(s,values)} title={tx("Compresseur")} onClick={e=>{e.stopPropagation();inspect(s,"comp");}}>Comp · {comp?Number(RATIOS[num(values,`${s.prefix}/dyn/ratio`)])+":1":"—"}</button>}

@@ -20,8 +20,9 @@ export function mixerBalanceProfile(session:Mix,group:Profile,sources:Source[],o
     const channel=id==='aux'?0:id,name=balanceInputName(values,id);
     const stripName=values[(channel===0?'/rtn/aux':'/ch/'+String(channel).padStart(2,'0'))+'/config/name'];
     const match=typeof stripName==='string'&&stripName.trim()?group.inputs.find(i=>i.channel===channel&&i.name.trim()===stripName.trim()):undefined;
-    const source=session.draft?.inputs.find(i=>i.channel===channel)?.source??match?.source??sources.find(s=>s.name===stripName)?.id??'';
-    return {channel,name,source};
+    const previous=session.draft?.inputs.find(i=>i.channel===channel)??match;
+    const source=previous?.source??sources.find(s=>s.name===stripName)?.id??'';
+    return {channel,name,source,...(previous?.voicing&&{voicing:previous.voicing}),...(previous?.fine&&{fine:previous.fine})};
   });
   const captured:Musician[]=[];
   const monitors:NonNullable<Profile['tech']>['monitors']={};

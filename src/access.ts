@@ -48,6 +48,7 @@ export class Access {
 }
 export function permitted(user:User,method:string,path:string){
  if(user.role==='admin')return true;
+ if(path==='/api/rf'||path.startsWith('/api/rf/')||path.startsWith('/api/live-gain/'))return false;
  if(path.startsWith('/api/android/update')||path.startsWith('/api/workshop')||path.startsWith('/api/mixer-sync')||path.startsWith('/api/diagnostics/')||path==='/api/discovery'||path==='/api/connection')return false;
  if(path.startsWith('/api/users')||path==='/api/audit'||path.startsWith('/api/reaper')||path.startsWith('/api/show')||path.startsWith('/api/ears-share'))return false;
  if(path==='/api/library/scene-protections'||path.startsWith('/api/library/midi-scenes')||path.includes('/recall-scope/'))return false;

@@ -1,0 +1,577 @@
+{
+  "kind": "channel-kit",
+  "name": "Batterie · 9 micros",
+  "data": {
+    "version": 1,
+    "model": "XR18",
+    "rows": [
+      {
+        "name": "Grosse caisse",
+        "channel": 1,
+        "sections": [
+          "eq",
+          "compressor",
+          "gate",
+          "hpf"
+        ],
+        "source": {
+          "kind": "preset",
+          "preset": {
+            "format": "bandpilot-channel-preset",
+            "version": 1,
+            "model": "XR18",
+            "sourceChannel": 1,
+            "sections": [
+              "eq",
+              "compressor",
+              "gate",
+              "hpf"
+            ],
+            "values": {
+              "preamp/hpon": 1,
+              "preamp/hpf": 0.1868043392514251,
+              "eq/on": 1,
+              "eq/1/type": 2,
+              "eq/1/f": 0.20068666377598746,
+              "eq/1/g": 0.5833333333333334,
+              "eq/1/q": 0.6566510978626312,
+              "eq/2/type": 2,
+              "eq/2/f": 0.3656366710026855,
+              "eq/2/g": 0.36666666666666664,
+              "eq/2/q": 0.6046566457153273,
+              "eq/3/type": 2,
+              "eq/3/f": 0.7476793495620982,
+              "eq/3/g": 0.6,
+              "eq/3/q": 0.6046566457153273,
+              "eq/4/type": 2,
+              "eq/4/f": 0.8480226814500919,
+              "eq/4/g": 0.4666666666666667,
+              "eq/4/q": 0.6566510978626312,
+              "dyn/on": 1,
+              "dyn/mode": 0,
+              "dyn/ratio": 6,
+              "dyn/attack": 0.1,
+              "dyn/release": 0.4323918689148059,
+              "dyn/mgain": 0,
+              "gate/on": 1,
+              "gate/mode": 0,
+              "gate/attack": 0.016666666666666666,
+              "gate/hold": 0.6795880017344075,
+              "gate/release": 0.47542833597856243,
+              "gate/range": 0.2631578947368421
+            },
+            "notes": {
+              "microphone": "Micro dynamique cardioïde",
+              "placement": "Commence près de l’évent. Avance vers la batte pour entendre davantage l’attaque.",
+              "reason": "Poids, réduction du carton et attaque de la batte."
+            }
+          }
+        }
+      },
+      {
+        "name": "Caisse claire",
+        "channel": 2,
+        "sections": [
+          "eq",
+          "compressor",
+          "gate",
+          "hpf"
+        ],
+        "source": {
+          "kind": "preset",
+          "preset": {
+            "format": "bandpilot-channel-preset",
+            "version": 1,
+            "model": "XR18",
+            "sourceChannel": 1,
+            "sections": [
+              "eq",
+              "compressor",
+              "gate",
+              "hpf"
+            ],
+            "values": {
+              "preamp/hpon": 1,
+              "preamp/hpf": 0.5020733695244102,
+              "eq/on": 1,
+              "eq/1/type": 2,
+              "eq/1/f": 0.318080836479775,
+              "eq/1/g": 0.5666666666666667,
+              "eq/1/q": 0.6566510978626312,
+              "eq/2/type": 2,
+              "eq/2/f": 0.4336766652213271,
+              "eq/2/g": 0.4,
+              "eq/2/q": 0.6046566457153273,
+              "eq/3/type": 2,
+              "eq/3/f": 0.6989700043360189,
+              "eq/3/g": 0.5833333333333334,
+              "eq/3/q": 0.6566510978626312,
+              "eq/4/type": 4,
+              "eq/4/f": 0.8673533304426542,
+              "eq/4/g": 0.5333333333333333,
+              "eq/4/q": 0.7202871642982533,
+              "dyn/on": 1,
+              "dyn/mode": 0,
+              "dyn/ratio": 6,
+              "dyn/attack": 0.08333333333333333,
+              "dyn/release": 0.4481535196957681,
+              "dyn/mgain": 0,
+              "gate/on": 1,
+              "gate/mode": 1,
+              "gate/attack": 0.025,
+              "gate/hold": 0.7088136088700551,
+              "gate/release": 0.5360848295232696,
+              "gate/range": 0.19298245614035087
+            },
+            "notes": {
+              "microphone": "Micro dynamique cardioïde",
+              "placement": "Au-dessus de la peau, près du bord et orienté vers le centre. Écoute la résonance du fût.",
+              "reason": "Corps et claquant sans trop de repisse."
+            }
+          }
+        }
+      },
+      {
+        "name": "Timbre de caisse claire",
+        "channel": 3,
+        "sections": [
+          "eq",
+          "compressor",
+          "gate",
+          "hpf"
+        ],
+        "source": {
+          "kind": "preset",
+          "preset": {
+            "format": "bandpilot-channel-preset",
+            "version": 1,
+            "model": "XR18",
+            "sourceChannel": 1,
+            "sections": [
+              "eq",
+              "compressor",
+              "gate",
+              "hpf"
+            ],
+            "values": {
+              "preamp/hpon": 1,
+              "preamp/hpf": 0.6248229167291296,
+              "eq/on": 1,
+              "eq/1/type": 2,
+              "eq/1/f": 0.4336766652213271,
+              "eq/1/g": 0.45,
+              "eq/1/q": 0.6566510978626312,
+              "eq/2/type": 2,
+              "eq/2/f": 0.7347066608853082,
+              "eq/2/g": 0.5333333333333333,
+              "eq/2/q": 0.6566510978626312,
+              "eq/3/type": 2,
+              "eq/3/f": 0.7840608393704542,
+              "eq/3/g": 0.5,
+              "eq/3/q": 0.6566510978626312,
+              "eq/4/type": 2,
+              "eq/4/f": 0.884404171258448,
+              "eq/4/g": 0.5,
+              "eq/4/q": 0.6566510978626312,
+              "dyn/on": 1,
+              "dyn/mode": 0,
+              "dyn/ratio": 3,
+              "dyn/attack": 0.16666666666666666,
+              "dyn/release": 0.5088100132404755,
+              "dyn/mgain": 0,
+              "gate/on": 0,
+              "gate/mode": 1,
+              "gate/attack": 0.041666666666666664,
+              "gate/hold": 0.7204119982655924,
+              "gate/release": 0.5360848295232696,
+              "gate/range": 0.10526315789473684
+            },
+            "notes": {
+              "microphone": "Micro dynamique cardioïde",
+              "placement": "Sous le timbre, hors de portée du pied. Vérifie la polarité avec le micro du dessus.",
+              "reason": "Faire ressortir le timbre sous la caisse claire."
+            }
+          }
+        }
+      },
+      {
+        "name": "Tom 1 (aigu)",
+        "channel": 4,
+        "sections": [
+          "eq",
+          "compressor",
+          "gate",
+          "hpf"
+        ],
+        "source": {
+          "kind": "preset",
+          "preset": {
+            "format": "bandpilot-channel-preset",
+            "version": 1,
+            "model": "XR18",
+            "sourceChannel": 1,
+            "sections": [
+              "eq",
+              "compressor",
+              "gate",
+              "hpf"
+            ],
+            "values": {
+              "preamp/hpon": 1,
+              "preamp/hpf": 0.46275642631951835,
+              "eq/on": 1,
+              "eq/1/type": 2,
+              "eq/1/f": 0.3010299956639812,
+              "eq/1/g": 0.5666666666666667,
+              "eq/1/q": 0.6046566457153273,
+              "eq/2/type": 2,
+              "eq/2/f": 0.44073976491130645,
+              "eq/2/g": 0.38333333333333336,
+              "eq/2/q": 0.5606959628060064,
+              "eq/3/type": 2,
+              "eq/3/f": 0.7670099985546603,
+              "eq/3/g": 0.5833333333333334,
+              "eq/3/q": 0.6046566457153273,
+              "eq/4/type": 4,
+              "eq/4/f": 0.8761296433501039,
+              "eq/4/g": 0.45,
+              "eq/4/q": 0.7202871642982533,
+              "dyn/on": 1,
+              "dyn/mode": 0,
+              "dyn/ratio": 5,
+              "dyn/attack": 0.125,
+              "dyn/release": 0.4984888645638235,
+              "dyn/mgain": 0,
+              "gate/on": 1,
+              "gate/mode": 0,
+              "gate/attack": 0.016666666666666666,
+              "gate/hold": 0.7556302500767287,
+              "gate/release": 0.6021818251722874,
+              "gate/range": 0.2631578947368421
+            },
+            "notes": {
+              "microphone": "Micro dynamique cardioïde",
+              "placement": "Au-dessus de la peau, près du bord et orienté vers le centre. Écoute la résonance du fût.",
+              "reason": "Attaque et rondeur du petit tom, sans carton."
+            }
+          }
+        }
+      },
+      {
+        "name": "Tom 2 (medium)",
+        "channel": 5,
+        "sections": [
+          "eq",
+          "compressor",
+          "gate",
+          "hpf"
+        ],
+        "source": {
+          "kind": "preset",
+          "preset": {
+            "format": "bandpilot-channel-preset",
+            "version": 1,
+            "model": "XR18",
+            "sourceChannel": 1,
+            "sections": [
+              "eq",
+              "compressor",
+              "gate",
+              "hpf"
+            ],
+            "values": {
+              "preamp/hpon": 1,
+              "preamp/hpf": 0.39344470356937045,
+              "eq/on": 1,
+              "eq/1/type": 2,
+              "eq/1/f": 0.25938375012788123,
+              "eq/1/g": 0.5833333333333334,
+              "eq/1/q": 0.6046566457153273,
+              "eq/2/type": 2,
+              "eq/2/f": 0.42625120031760966,
+              "eq/2/g": 0.38333333333333336,
+              "eq/2/q": 0.5606959628060064,
+              "eq/3/type": 2,
+              "eq/3/f": 0.751757501701102,
+              "eq/3/g": 0.5833333333333334,
+              "eq/3/q": 0.6046566457153273,
+              "eq/4/type": 4,
+              "eq/4/f": 0.8673533304426542,
+              "eq/4/g": 0.45,
+              "eq/4/q": 0.7202871642982533,
+              "dyn/on": 1,
+              "dyn/mode": 0,
+              "dyn/ratio": 5,
+              "dyn/attack": 0.125,
+              "dyn/release": 0.5088100132404755,
+              "dyn/mgain": 0,
+              "gate/on": 1,
+              "gate/mode": 0,
+              "gate/attack": 0.016666666666666666,
+              "gate/hold": 0.762582671328571,
+              "gate/release": 0.6221577636507826,
+              "gate/range": 0.2631578947368421
+            },
+            "notes": {
+              "microphone": "Micro dynamique cardioïde",
+              "placement": "Au-dessus de la peau, près du bord et orienté vers le centre. Écoute la résonance du fût.",
+              "reason": "Corps du tom medium et attaque."
+            }
+          }
+        }
+      },
+      {
+        "name": "Tom 3 (basse / floor)",
+        "channel": 6,
+        "sections": [
+          "eq",
+          "compressor",
+          "gate",
+          "hpf"
+        ],
+        "source": {
+          "kind": "preset",
+          "preset": {
+            "format": "bandpilot-channel-preset",
+            "version": 1,
+            "model": "XR18",
+            "sourceChannel": 1,
+            "sections": [
+              "eq",
+              "compressor",
+              "gate",
+              "hpf"
+            ],
+            "values": {
+              "preamp/hpon": 1,
+              "preamp/hpf": 0.2706951563646509,
+              "eq/on": 1,
+              "eq/1/type": 2,
+              "eq/1/f": 0.21773750459178126,
+              "eq/1/g": 0.6,
+              "eq/1/q": 0.6046566457153273,
+              "eq/2/type": 2,
+              "eq/2/f": 0.4013733275519749,
+              "eq/2/g": 0.36666666666666664,
+              "eq/2/q": 0.5606959628060064,
+              "eq/3/type": 2,
+              "eq/3/f": 0.7347066608853082,
+              "eq/3/g": 0.5833333333333334,
+              "eq/3/q": 0.6046566457153273,
+              "eq/4/type": 4,
+              "eq/4/f": 0.8580104225759063,
+              "eq/4/g": 0.45,
+              "eq/4/q": 0.7202871642982533,
+              "dyn/on": 1,
+              "dyn/mode": 0,
+              "dyn/ratio": 5,
+              "dyn/attack": 0.125,
+              "dyn/release": 0.5360848295232696,
+              "dyn/mgain": 0,
+              "gate/on": 1,
+              "gate/mode": 0,
+              "gate/attack": 0.016666666666666666,
+              "gate/hold": 0.77501225267834,
+              "gate/release": 0.6555394409126956,
+              "gate/range": 0.2631578947368421
+            },
+            "notes": {
+              "microphone": "Micro dynamique cardioïde",
+              "placement": "Au-dessus de la peau, près du bord et orienté vers le centre. Écoute la résonance du fût.",
+              "reason": "Profondeur du tom basse sans gronder."
+            }
+          }
+        }
+      },
+      {
+        "name": "Charleston",
+        "channel": 7,
+        "sections": [
+          "eq",
+          "compressor",
+          "gate",
+          "hpf"
+        ],
+        "source": {
+          "kind": "preset",
+          "preset": {
+            "format": "bandpilot-channel-preset",
+            "version": 1,
+            "model": "XR18",
+            "sourceChannel": 1,
+            "sections": [
+              "eq",
+              "compressor",
+              "gate",
+              "hpf"
+            ],
+            "values": {
+              "preamp/hpon": 1,
+              "preamp/hpf": 0.9039693650225663,
+              "eq/on": 1,
+              "eq/1/type": 2,
+              "eq/1/f": 0.4797775646100876,
+              "eq/1/g": 0.43333333333333335,
+              "eq/1/q": 0.6566510978626312,
+              "eq/2/type": 2,
+              "eq/2/f": 0.7476793495620982,
+              "eq/2/g": 0.43333333333333335,
+              "eq/2/q": 0.6046566457153273,
+              "eq/3/type": 4,
+              "eq/3/f": 0.884404171258448,
+              "eq/3/g": 0.5333333333333333,
+              "eq/3/q": 0.7202871642982533,
+              "eq/4/type": 2,
+              "eq/4/f": 0.9376377855476186,
+              "eq/4/g": 0.5,
+              "eq/4/q": 0.6566510978626312,
+              "dyn/on": 1,
+              "dyn/mode": 0,
+              "dyn/ratio": 2,
+              "dyn/attack": 0.16666666666666666,
+              "dyn/release": 0.47542833597856243,
+              "dyn/mgain": 0,
+              "gate/on": 0,
+              "gate/mode": 1,
+              "gate/attack": 0.03333333333333333,
+              "gate/hold": 0.7088136088700551,
+              "gate/release": 0.5360848295232696,
+              "gate/range": 0.12280701754385964
+            },
+            "notes": {
+              "microphone": "Micro à condensateur cardioïde",
+              "placement": "Vise la cymbale supérieure en évitant le souffle du bord et la caisse claire.",
+              "reason": "Limiter les graves et la dureté."
+            }
+          }
+        }
+      },
+      {
+        "name": "Overheads L",
+        "channel": 8,
+        "sections": [
+          "eq",
+          "compressor",
+          "gate",
+          "hpf"
+        ],
+        "source": {
+          "kind": "preset",
+          "preset": {
+            "format": "bandpilot-channel-preset",
+            "version": 1,
+            "model": "XR18",
+            "sourceChannel": 1,
+            "sections": [
+              "eq",
+              "compressor",
+              "gate",
+              "hpf"
+            ],
+            "values": {
+              "preamp/hpon": 1,
+              "preamp/hpf": 0.7334515826841693,
+              "eq/on": 1,
+              "eq/1/type": 2,
+              "eq/1/f": 0.4336766652213271,
+              "eq/1/g": 0.45,
+              "eq/1/q": 0.6566510978626312,
+              "eq/2/type": 2,
+              "eq/2/f": 0.7347066608853082,
+              "eq/2/g": 0.45,
+              "eq/2/q": 0.6566510978626312,
+              "eq/3/type": 2,
+              "eq/3/f": 0.8480226814500919,
+              "eq/3/g": 0.5333333333333333,
+              "eq/3/q": 0.6866978042747376,
+              "eq/4/type": 4,
+              "eq/4/f": 0.9134542298314146,
+              "eq/4/g": 0.5333333333333333,
+              "eq/4/q": 0.7202871642982533,
+              "dyn/on": 1,
+              "dyn/mode": 0,
+              "dyn/ratio": 3,
+              "dyn/attack": 0.20833333333333334,
+              "dyn/release": 0.5360848295232696,
+              "dyn/mgain": 0,
+              "gate/on": 0,
+              "gate/mode": 1,
+              "gate/attack": 0.03333333333333333,
+              "gate/hold": 0.7397940008672038,
+              "gate/release": 0.5661046277759588,
+              "gate/range": 0.12280701754385964
+            },
+            "notes": {
+              "microphone": "Micro à condensateur cardioïde",
+              "placement": "Place les micros au-dessus du kit. Vérifie l’image stéréo et la somme en mono.",
+              "reason": "Aérer les cymbales sans agressivité."
+            }
+          }
+        }
+      },
+      {
+        "name": "Overheads R",
+        "channel": 9,
+        "sections": [
+          "eq",
+          "compressor",
+          "gate",
+          "hpf"
+        ],
+        "source": {
+          "kind": "preset",
+          "preset": {
+            "format": "bandpilot-channel-preset",
+            "version": 1,
+            "model": "XR18",
+            "sourceChannel": 1,
+            "sections": [
+              "eq",
+              "compressor",
+              "gate",
+              "hpf"
+            ],
+            "values": {
+              "preamp/hpon": 1,
+              "preamp/hpf": 0.7334515826841693,
+              "eq/on": 1,
+              "eq/1/type": 2,
+              "eq/1/f": 0.4336766652213271,
+              "eq/1/g": 0.45,
+              "eq/1/q": 0.6566510978626312,
+              "eq/2/type": 2,
+              "eq/2/f": 0.7347066608853082,
+              "eq/2/g": 0.45,
+              "eq/2/q": 0.6566510978626312,
+              "eq/3/type": 2,
+              "eq/3/f": 0.8480226814500919,
+              "eq/3/g": 0.5333333333333333,
+              "eq/3/q": 0.6866978042747376,
+              "eq/4/type": 4,
+              "eq/4/f": 0.9134542298314146,
+              "eq/4/g": 0.5333333333333333,
+              "eq/4/q": 0.7202871642982533,
+              "dyn/on": 1,
+              "dyn/mode": 0,
+              "dyn/ratio": 3,
+              "dyn/attack": 0.20833333333333334,
+              "dyn/release": 0.5360848295232696,
+              "dyn/mgain": 0,
+              "gate/on": 0,
+              "gate/mode": 1,
+              "gate/attack": 0.03333333333333333,
+              "gate/hold": 0.7397940008672038,
+              "gate/release": 0.5661046277759588,
+              "gate/range": 0.12280701754385964
+            },
+            "notes": {
+              "microphone": "Micro à condensateur cardioïde",
+              "placement": "Place les micros au-dessus du kit. Vérifie l’image stéréo et la somme en mono.",
+              "reason": "Aérer les cymbales sans agressivité."
+            }
+          }
+        }
+      }
+    ]
+  }
+}

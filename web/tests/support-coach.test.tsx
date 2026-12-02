@@ -13,6 +13,42 @@ async function fixture(){
  const click=async(text:string)=>{const button=[...dom.window.document.querySelectorAll('button')].find((b:any)=>b.textContent.trim()===text||dom.window.document.getElementById(b.getAttribute('aria-labelledby')??'')?.textContent===text) as HTMLButtonElement;assert.ok(button,text);await React.act(async()=>{button.click();await new Promise(r=>setTimeout(r,0));});};
  return {dom,React,root,mount,click,async close(){await React.act(async()=>root.unmount());dom.window.close();for(const[k,d]of saved){if(d)Object.defineProperty(globalThis,k,d);else delete(globalThis as any)[k];}}};
 }
+
+test('guided instruments expose every factory card and isolate fine settings between inputs and instrument changes',async()=>{
+ const f=await fixture();try{
+  const {InputsStep}=await import('../src/CoachSetup'),{PROCESSING_PRESETS}=await import('../../src/coach-presets');
+  const {SOURCES}=await import('../../src/sound-coach');
+  let current:any={version:1,completed:[],inputs:[{channel:1,source:'oboe',name:'Hautbois'},{channel:2,source:'harp',name:'Harpe'}]};
+  const data:any={sources:SOURCES,presets:{},templates:[],drumKit:[]};
+  let writes=0;
+  function Harness(){const [profile,set]=f.React.useState(current);return <InputsStep data={data} profile={profile} setProfile={p=>{current=p;set(p);}} admin busy={false} canApply onApplyChannel={()=>writes++} onApplyAll={()=>writes++} onSave={async()=>true} notify={()=>{}} onNext={()=>{}} onBlank={()=>{}}/>;}
+  await f.mount(<Harness/>);
+  const el=f.dom.window.document,select=el.querySelector('select:has(option[value="oboe"])');
+  assert.ok(PROCESSING_PRESETS.every(p=>[...select.options].some(o=>o.value===p.id)));
+  const details=el.querySelector('.instrument-fine');
+  await f.React.act(async()=>{details.open=true;await new Promise(r=>setTimeout(r,10));});
+  const hpf=details.querySelector('input[type=number]');
+  await f.React.act(async()=>{hpf.value='97';hpf.dispatchEvent(new f.dom.window.FocusEvent('focusout',{bubbles:true}));});
+  assert.equal(current.inputs[0].fine.hpfHz,97);assert.equal(current.inputs[1].fine,undefined);
+  await f.click('Revenir aux réglages de la fiche');assert.equal(current.inputs[0].fine,undefined);
+  await f.React.act(async()=>{const el=details.querySelector('input[type=number]');el.value='98';el.dispatchEvent(new f.dom.window.FocusEvent('focusout',{bubbles:true}));});
+  await f.React.act(async()=>{select.value='bass-pick';select.dispatchEvent(new f.dom.window.Event('change',{bubbles:true}));});
+  assert.equal(current.inputs[0].source,'bass-pick');assert.equal(current.inputs[0].fine,undefined);assert.equal(writes,0);
+ }finally{await f.close();}
+});
+test('a resumed mixer soundcheck retains the explicitly edited strip and its instrument style',async()=>{
+ const {mixerBalanceProfile}=await import('../src/MixerBalance');
+ const {factoryStripPreset}=await import('../../src/factory-strips');
+ const {hpfHz,eq,compressor,gate}=factoryStripPreset('harp','natural');
+ const input={channel:1,source:'harp',name:'Harp',voicing:'natural',fine:{hpfHz,eq,compressor,gate}};
+ const group={version:1 as const,inputs:[input],completed:[]};
+ const session:any={scene:{data:{values:{'/ch/01/config/name':'Harp'}}},inputs:[1],completed:[],draft:{...group,inputs:[{...input,fine:{...input.fine,hpfHz:91}}]}};
+ const p=mixerBalanceProfile(session,group,[],6);
+ assert.equal(p.inputs[0]!.fine?.hpfHz,91);assert.equal(p.inputs[0]!.voicing,'natural');
+ session.draft={...group,inputs:[{channel:1,name:'Harp',source:'oboe'}]};
+ assert.equal(mixerBalanceProfile(session,group,[],6).inputs[0]!.fine,undefined);
+});
+
 function restoreBlank(dom:any,profile:any,mode:string){
  const key=JSON.stringify(['bp-guided-mixer','XR18',mode,undefined,undefined]);
  dom.window.sessionStorage.setItem(key,JSON.stringify({kind:'blank',step:'inputs',profile,fresh:false}));

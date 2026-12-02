@@ -13,7 +13,9 @@ export const SCENE_RECALL_LABELS:Record<SceneRecallSection,string> = {
 export function sceneRecallSection(path:string):SceneRecallSection|null {
   if (/^mix\/(fader|on)$/.test(path)) return 'levels';
   if (/^config\/(name|color)$/.test(path)) return 'labels';
-  return presetSection(path);
+  // Scene recall scopes and saved scene protections historically group HPF with EQ.
+  const section = presetSection(path);
+  return section === 'hpf' ? 'eq' : section;
 }
 
 export const SCENE_RECALL_NOTICE = 'Seules les entrées et les familles cochées seront rappelées. Gains, 48 V, routage, panoramas, envois, sorties et FX restent inchangés. Les traitements et les volumes peuvent aussi modifier le son des retours qui en dépendent.';

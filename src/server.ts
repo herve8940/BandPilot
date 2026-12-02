@@ -1,6 +1,10 @@
+import {WirelessMonitor} from './wireless.js';
+import {LiveGain} from './live-gain.js';
+import {MonitorRingOut} from './monitor-ring-out.js';
+import {previewMeasuredChannelNotch} from './channel-notch.js';
 import {sendWebAsset} from './web-asset.js';
 import {serveSongPdf} from './song-pdf.js';
-import {previewRoomEq} from './mix-preparation.js';
+import {previewRoomEq,UnchangedGain} from './mix-preparation.js';
 import {busLinkAddress} from '../shared/monitor-pairs.js';
 import {ExpertViewLink} from './expert-view-link.js';
 import {EqRta,type RtaTarget} from './eq-rta.js';
@@ -93,6 +97,7 @@ const instruments=():Instrument[]=>{
 };
 const analyzer=new Analyzer(xr18,instruments,()=>Object.fromEntries(Object.entries(coach.profile().tech?.monitors??{}).map(([bus,m])=>[Number(bus),m.kind])));
 const eqRta=new EqRta(xr18,()=>analyzer.isActive());
+const monitorPass=new MonitorRingOut(xr18,show.console,library,eqRta);
 const bridge=new ReaperBridge();
 const reaper=new ReaperLink({transport:()=>bridge.transport(),actions:ids=>bridge.actions(ids)});
 const workshop=new Workshop(xr18,bridge,library,resolve(dirname(dbPath),'workshops'));
@@ -129,6 +134,8 @@ async function reaperPlan(){
 // Rehearsal mode survives a restart: the Main must not come back on by surprise.
 const rehearsalPath=join(dirname(configPath),'rehearsal.json');
 try{xr18.setRehearsal(JSON.parse(readFileSync(rehearsalPath,'utf8')).on===true);}catch{/* first start: off */}
+const wireless=new WirelessMonitor(xr18,library);
+const liveGain=new LiveGain(xr18,show.console);
 const expertViewLink=new ExpertViewLink();
 const studioApi=new StudioApi(xr18,access,library,show,()=>patchSignature(coach.profile()));
 const rehearsalDesk=new RehearsalDesk(bridge,()=>workshop.blocksRecording(),async()=>{
@@ -165,6 +172,16 @@ const handler: http.RequestListener = async (req, res) => {
   if(path==='/api/auth/logout'&&req.method==='POST'){access.logout(req);res.setHeader('Set-Cookie','xr18_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');for(const ws of wss.clients)ws.terminate();res.end(JSON.stringify({ok:true}));return;}
   const user=access.user(req);
   if(path.startsWith('/api/')&&(!user||!permitted(user,req.method??'GET',path))){res.writeHead(user?403:401);res.end(JSON.stringify({error:user?'Droits insuffisants':'Connexion requise'}));return;}
+  if(path.startsWith('/api/live-gain/')&&user?.role!=='admin'){res.writeHead(403);res.end('{}');return;}
+  if(path==='/api/live-gain/stop'&&req.method==='POST'){
+   liveGain.stop(user!.id,(await body(req)).token);res.end('{}');return;
+  }
+  if(path==='/api/rf/discover'&&req.method==='POST'){res.end(JSON.stringify(await wireless.discover()));return;}
+  if(path==='/api/rf'){
+   if(req.method==='GET')res.end(JSON.stringify(await wireless.snapshot()));
+   else if(req.method==='POST'){wireless.configure(await body(req));res.end('{}');}
+   else{res.writeHead(405);res.end('{}');}return;
+  }
   const songPdf=/^\/api\/songs\/([a-f0-9-]+)\/pdf$/.exec(path);
   if(songPdf){await serveSongPdf(req,res,database,songPdf[1]!);return;}
   if(androidUpdates&&path.startsWith('/api/android/update')){
@@ -230,11 +247,11 @@ const handler: http.RequestListener = async (req, res) => {
     res.end(JSON.stringify(result));
    }catch(e){res.writeHead(400);res.end(JSON.stringify({error:(e as Error).message}));}return;
   }
-  if(workshop.blocksRecording()&&req.method!=='GET'&&(['/api/eq-rta/ring/apply','/api/reaper/rec','/api/reaper/session','/api/show/rec','/api/show/presence','/api/show/original','/api/show/take','/api/show/track','/api/show/play','/api/show/loop','/api/show/goto','/api/mixer-sync/apply','/api/console/apply','/api/monitor/copy/apply','/api/coach/apply','/api/coach/vocal-fx/apply','/api/coach/vocal-fx/undo','/api/coach/vocal-fx/keep','/api/analysis/listen'].includes(path)||path.startsWith('/api/library/command-control/')&&!path.endsWith('/stop')||/^\/api\/library\/[^/]+\/apply$/.test(path))){res.writeHead(409);res.end(JSON.stringify({error:'Termine l’Atelier du son et restaure les sources avant cette action ; les réglages directs de canal restent disponibles dans Console'}));return;}
+  if(workshop.blocksRecording()&&req.method!=='GET'&&(['/api/live-gain/set','/api/eq-rta/monitor-pass/arm','/api/eq-rta/monitor-pass/pulse','/api/eq-rta/ring/apply','/api/reaper/rec','/api/reaper/session','/api/show/rec','/api/show/presence','/api/show/original','/api/show/take','/api/show/track','/api/show/play','/api/show/loop','/api/show/goto','/api/mixer-sync/apply','/api/console/apply','/api/monitor/copy/apply','/api/coach/apply','/api/coach/vocal-fx/apply','/api/coach/vocal-fx/undo','/api/coach/vocal-fx/keep','/api/analysis/listen'].includes(path)||path.startsWith('/api/library/command-control/')&&!path.endsWith('/stop')||/^\/api\/library\/[^/]+\/apply$/.test(path))){res.writeHead(409);res.end(JSON.stringify({error:'Termine l’Atelier du son et restaure les sources avant cette action ; les réglages directs de canal restent disponibles dans Console'}));return;}
   const readOnlyCoach=['/api/library/live-group/pulse','/api/library/parameter-links/stop','/api/library/parameter-links/pulse','/api/library/command-control/stop','/api/library/live-group/stop','/api/coach/ask','/api/coach/advice','/api/coach/measure','/api/coach/suggest','/api/coach/prepare','/api/coach/ears','/api/coach/gain','/api/coach/bleed','/api/coach/calibration','/api/coach/undo',
     // Analysis only changes what the console's analyser looks at, never the sound: no global lock.
     '/api/reaper/plan','/api/reaper/session','/api/reaper/rec','/api/reaper/stop','/api/reaper/marker','/api/reaper/dismiss','/api/show/install','/api/show/goto','/api/show/loop','/api/show/take','/api/show/track','/api/show/play','/api/show/stop','/api/show/continue','/api/show/presence','/api/show/original','/api/show/rec',
-    '/api/eq-rta/ring/arm','/api/eq-rta/ring/stop','/api/eq-rta/start','/api/eq-rta/read','/api/eq-rta/stop','/api/analysis/start','/api/analysis/stop','/api/analysis/target','/api/analysis/scan','/api/analysis/dismiss','/api/analysis/release'].includes(path);
+    '/api/eq-rta/monitor-pass/stop','/api/eq-rta/monitor-pass/report','/api/eq-rta/monitor-pass/target','/api/eq-rta/ring/arm','/api/eq-rta/ring/stop','/api/eq-rta/start','/api/eq-rta/read','/api/eq-rta/stop','/api/analysis/start','/api/analysis/stop','/api/analysis/target','/api/analysis/scan','/api/analysis/dismiss','/api/analysis/release'].includes(path);
   if(path.startsWith('/api/')&&req.method!=='GET'&&!readOnlyCoach){
     if(studioApi.busy){res.writeHead(409);res.end(JSON.stringify({error:'Une opération est déjà en cours'}));return;}
     studioApi.busy=true;ownsWriteLock=true;
@@ -405,6 +422,17 @@ const handler: http.RequestListener = async (req, res) => {
   if(path.startsWith('/api/eq-rta')){
     try{const d=req.method==='GET'?{}:await body(req);let result:unknown;
       if(req.method==='GET'&&path==='/api/eq-rta')result=eqRta.info();
+      else if(req.method==='POST'&&path==='/api/eq-rta/channel/preview')
+       result=await previewMeasuredChannelNotch(xr18,show.console,eqRta,d.token,d.channel,d.anchor,d.band);
+      else if(req.method==='POST'&&path.startsWith('/api/eq-rta/monitor-pass/')){
+       if(user?.role!=='admin')throw Error('Administration requise');
+       if(path.endsWith('/target')){const {targets}=await monitorPass.target(d.bus);result={linked:targets.length===2};}
+       else if(path.endsWith('/arm')&&d.confirm===true)result=await monitorPass.arm(d.token,user.id,d.id,d.channel,d.bus,d.linked);
+       else if(path.endsWith('/report'))result=monitorPass.saveReport(d.token,user.id,d.id,d.name,d.position);
+       else if(path.endsWith('/pulse'))result=await monitorPass.pulse(d.token,user.id,d.id);
+       else if(path.endsWith('/stop'))result=await monitorPass.stop(d.token,user.id,d.id);
+       else throw Error('Confirmation requise');
+      }
       else if(req.method==='POST'&&path.startsWith('/api/eq-rta/ring/')){
        if(user?.role!=='admin')throw Error('Administration requise');
        if(path.endsWith('/stop')){eqRta.stopRing(d.token,user.id,d.id);result={ok:true};}
@@ -425,7 +453,7 @@ const handler: http.RequestListener = async (req, res) => {
       else if(req.method==='POST'&&path==='/api/eq-rta/stop')result=await eqRta.stop(d.token);
       else throw Error('Méthode non autorisée');
       res.end(JSON.stringify(result));
-    }catch(e){res.writeHead(400);res.end(JSON.stringify({error:(e as Error).message}));}return;
+    }catch(e){const error=e as Error&{backupId?:string};res.writeHead(400);res.end(JSON.stringify({error:error.message,backupId:error.backupId}));}return;
   }
   if(path.startsWith('/api/analysis')){
     try{
@@ -506,8 +534,25 @@ const handler: http.RequestListener = async (req, res) => {
   if(path==='/api/console/refresh'&&req.method==='POST'){
     const d=await body(req);try{await xr18.refreshParameters(String(d.prefix));res.end(JSON.stringify({ok:true}));}catch(e){res.writeHead(400);res.end(JSON.stringify({error:(e as Error).message}));}return;
   }
+  if(path==='/api/live-gain/arm'&&req.method==='POST'){
+   const d=await body(req);res.end(JSON.stringify(liveGain.arm(user!.id,d.model,d.scope)));return;
+  }
+  if(path==='/api/live-gain/set'&&req.method==='POST'){
+   const d=await body(req);
+   try{
+    const plan=await liveGain.prepare(user!.id,d.token,d.address,d.value,true);
+    res.end(JSON.stringify(await show.console.apply(plan.token)));
+   }catch(error){if(error instanceof UnchangedGain)res.end(JSON.stringify({ok:true,written:0}));else throw error;}
+   return;
+  }
   if(path==='/api/console/preview'&&req.method==='POST'){
-    try{const d=await body(req);res.end(JSON.stringify(await show.console.preview(d.values)));}catch(e){res.writeHead(400);res.end(JSON.stringify({error:(e as Error).message}));}return;
+    try{const d=await body(req);if(d.gainSession){
+     if(!d.values||typeof d.values!=='object'||Array.isArray(d.values))throw Error('Valeur invalide');
+     const entries=Object.entries(d.values);
+     if(entries.length!==1)throw Error('Applique le gain compensé séparément.');
+     const [address,value]=entries[0]!;
+     res.end(JSON.stringify(await liveGain.prepare(user!.id,d.gainSession,address,value,false)));
+    }else res.end(JSON.stringify(await show.console.preview(d.values)));}catch(e){res.writeHead(400);res.end(JSON.stringify({error:(e as Error).message}));}return;
   }
   if(path==='/api/console/blank'&&req.method==='POST'){
     try{
@@ -521,7 +566,7 @@ const handler: http.RequestListener = async (req, res) => {
     try{const d=await body(req);const saved=library.get(String(d.backupId));if(saved.kind!=='parameter-backup')throw Error('Sauvegarde incompatible');res.end(JSON.stringify({...await show.console.preview(saved.data,true),title:'Revenir à avant',explanation:'Les réglages modifiés reprennent les valeurs sauvegardées juste avant le changement.',inputs:[]}));}catch(e){res.writeHead(400);res.end(JSON.stringify({error:(e as Error).message}));}return;
   }
   if(path==='/api/console/apply'&&req.method==='POST'){
-    try{const d=await body(req);if(d.confirm!==true)throw Error('Confirmation requise');res.end(JSON.stringify(await show.console.apply(d.token,d.allowPhantom===true,d.tolerant===true)));}catch(e){res.writeHead(400);res.end(JSON.stringify({error:(e as Error).message}));}return;
+    try{const d=await body(req);if(d.confirm!==true)throw Error('Confirmation requise');res.end(JSON.stringify(await show.console.apply(d.token,d.allowPhantom===true,d.tolerant===true)));}catch(e){const error=e as Error&{backupId?:string};res.writeHead(400);res.end(JSON.stringify({error:error.message,backupId:error.backupId}));}return;
   }
   if(path==='/api/console/mute-all'&&req.method==='POST'){
     try{const d=await body(req);if(d.confirm!==true)throw Error('Confirmation requise');const values:Record<string,Value>={};for(let i=1;i<=xr18.model().channels;i++)values[`/ch/${String(i).padStart(2,'0')}/mix/on`]=0;const p=await show.console.preview(values,true);res.end(JSON.stringify(await show.console.apply(p.token)));}catch(e){res.writeHead(400);res.end(JSON.stringify({error:(e as Error).message}));}return;
@@ -543,6 +588,8 @@ const handler: http.RequestListener = async (req, res) => {
       }
     }catch(e){res.writeHead(400);res.end(JSON.stringify({error:(e as Error).message}));return;}
   }
+    const undoMonitor=req.method==='POST'&&/^\/api\/library\/([a-f0-9-]{36})\/preview$/.exec(path);
+    if(undoMonitor)monitorPass.stopForBackup(undoMonitor[1]!);
     if(user&&await studioApi.handle(req,res,path,user))return;
   if (req.method === "GET" && path === "/api/status") { res.end(JSON.stringify(xr18.status())); return; }
   if(req.method==='GET'&&path==='/api/dynamics'){

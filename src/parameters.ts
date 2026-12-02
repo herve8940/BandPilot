@@ -12,6 +12,14 @@ for(const [node,fields] of Object.entries(SCENE_SCHEMA))for(const f of fields){
 // Physical XR18 has 16 mic preamps plus stereo aux; larger headamp entries are not exposed.
 for(const a of Object.keys(PARAMETERS))if(/^\/headamp\/(1[7-9]|2\d)\//.test(a))delete PARAMETERS[a];
 export const AIR_PARAMETER_ADDRESSES=new Set(Object.keys(PARAMETERS));
+for(let first=17;first<32;first+=2){
+ const address='/config/chlink/'+first+'-'+(first+1);
+ PARAMETERS[address]={...PARAMETERS['/config/chlink/1-2']!,address};
+}
+for(let channel=1;channel<=32;channel++){
+ const address='/ch/'+String(channel).padStart(2,'0')+'/config/source';
+ PARAMETERS[address]={address,kind:'IntC',type:'i',min:0,max:64,sensitive:true};
+}
 // Additional X32 core addresses. Each transport filters this catalog by its detected profile.
 for(let n=17;n<=32;n++)for(const [a,p] of Object.entries(PARAMETERS))if(a.startsWith('/ch/01/')){const address=a.replace('/ch/01/',`/ch/${String(n).padStart(2,'0')}/`);PARAMETERS[address]={...p,address};}
 for(let n=7;n<=16;n++)for(const [a,p] of Object.entries(PARAMETERS))if(a.startsWith('/bus/1/')){const address=a.replace('/bus/1/',`/bus/${n}/`);PARAMETERS[address]={...p,address};}

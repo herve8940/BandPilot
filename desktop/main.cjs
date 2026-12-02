@@ -214,6 +214,17 @@ app.whenReady().then(async () => {
         main:win,createWindow:()=>new BrowserWindow({show:false,width:390,height:730,webPreferences:{sandbox:true,contextIsolation:true}}),
         screenshot,fixture:rehearsalSmoke,port
       });
+      if(process.argv.includes('--smoke-live-integrations')){
+        const receiver=require('node:net').createServer(socket=>socket.on('data',()=>socket.write('< REP 1 BATT_BARS 003 >< REP 1 RX_RF_LVL 061 >')));
+        await new Promise((resolve,reject)=>receiver.once('error',reject).listen(2202,'127.0.0.1',resolve));
+        try{await require('./live-integrations-smoke.cjs')(win,waitForRenderer);}
+        finally{receiver.close();rehearsalSmoke.stop();}
+        app.exit(0);return;
+      }
+      if(process.argv.includes('--smoke-channel-library')){
+        await require('./channel-library-smoke.cjs')(win,waitForRenderer);
+        rehearsalSmoke.stop();app.exit(0);return;
+      }
       if(process.argv.includes('--smoke-layout-only')){
         await require('./layout-smoke.cjs')(win,waitForRenderer);
         rehearsalSmoke.stop();app.exit(0);return;

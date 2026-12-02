@@ -18,6 +18,7 @@ test('Android library export preserves JSON and native scenes and returns save, 
   assert.equal(calls.length,0,'opening the bridge must not write or export');
   for(const [filename,content,mime] of [
    ['Voix été.json','{"name":"Voix été","kind":"channel-preset"}','application/json'],
+   ['Preset.CHN','/eq ON\n','text/plain'],
    ['Scène.SCN','/ch/01/config "Fixture" 1 In01 U01\n','text/plain'],
   ]){
    assert.deepEqual(await dom.window.bandpilotFiles.save({filename,content}),{saved:true});

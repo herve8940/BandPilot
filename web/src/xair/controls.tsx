@@ -215,6 +215,7 @@ export function transferPoints(f: (x: number) => number, w: number, h: number, l
 }
 
 // ---------- live connection ----------
+import {gainPreviewContext,sendCompensatedGain,stopLiveGain} from '../expert/live-gain-session';
 async function api(path: string, data?: unknown) {
   const r = await fetch(path, { method: data ? "POST" : "GET", headers: { "Content-Type": "application/json" }, body: data ? JSON.stringify(data) : undefined });
   const result = await r.json(); if (!r.ok) throw Error(result.error ?? "Opération refusée"); return result;
@@ -256,6 +257,7 @@ export function useLiveMixer() {
           setValues(v => v[address] === value ? v : { ...v, [address]: value });
         } else if (m.type === "meters") {
           if (m.state?.all) meterStore.set(m.state.all);
+        } else if(m.type==='status'&&!m.status?.connected){stopLiveGain();
         } else if (m.type === "live-error") {
           setMessage(m.error); setMessageKind('error'); if (m.address) touched.current.delete(m.address);
         }
@@ -267,6 +269,7 @@ export function useLiveMixer() {
 
   /** Immediate control: shown at once, sent at most every 40 ms per control (last value always sent). */
   const setDirect = useCallback((address: string, value: Value) => {
+    if(sendCompensatedGain(address,value,error=>{setMessage(error);setMessageKind('error');}))return;
     touched.current.set(address, Date.now());
     setValues(v => ({ ...v, [address]: value }));
     queue.current.set(address, value);
@@ -288,7 +291,7 @@ export function useLiveMixer() {
   const confirmed = useCallback(async (values: Record<string, Value>, question: string) => {
     if (!confirm(tx(question))) return false;
     try {
-      const preview = await api("/api/console/preview", { values });
+      const preview = await api("/api/console/preview", { values,...gainPreviewContext(values) });
       const allowPhantom = preview.phantom ? confirm(tx("Confirmer le changement de l’alimentation 48 V ? Vérifie le micro branché (un micro à ruban peut être endommagé).")) : false;
       if (preview.phantom && !allowPhantom) return false;
       const result = await api("/api/console/apply", { token: preview.token, confirm: true, allowPhantom });

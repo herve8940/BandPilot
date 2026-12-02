@@ -8,7 +8,7 @@ module.exports=async(win,wait,screenshot)=>{
   await run(`[...document.querySelectorAll('.library-nav button')].find(b=>b.textContent.includes('Presets par piste')).click()`);
   const setInput=(selector,value)=>run(`(()=>{const input=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(value)});input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   await setInput('.preset-save input:not([type=checkbox])','Test — EQ instrument');
-  await run(`(()=>{const boxes=[...document.querySelectorAll('.preset-save input[type=checkbox]')];boxes[1].click();boxes[2].click();})()`);
+  await run(`(()=>{const boxes=[...document.querySelectorAll('.preset-save input[type=checkbox]')];boxes[1].click();boxes[2].click();boxes[3].click();})()`);
   await wait(`!document.querySelector('.preset-save button.primary').disabled`);
   await run(`document.querySelector('.preset-save button.primary').click()`);
   await wait(`document.querySelectorAll('.preset-row').length===1 && !document.querySelector('.preset-save').disabled`);

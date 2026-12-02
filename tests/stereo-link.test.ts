@@ -22,7 +22,7 @@ test('linked stereo presets preserve asymmetric HPF/dynamics and shared EQ indep
     await f.xr.writeParameter('/config/linkcfg/preamp',0);await f.xr.writeParameter('/config/linkcfg/eq',1);await f.xr.writeParameter('/config/linkcfg/dyn',0);
     const settings={'/ch/01/preamp/hpf':.2,'/ch/02/preamp/hpf':.8,'/ch/01/dyn/thr':.3,'/ch/02/dyn/thr':.7,'/ch/01/gate/thr':.25,'/ch/02/gate/thr':.65,'/ch/01/eq/1/g':.8,'/ch/02/eq/1/g':.8,'/ch/03/preamp/hpf':.1,'/ch/04/preamp/hpf':.6,'/ch/03/dyn/thr':.4,'/ch/04/dyn/thr':.9};
     for(const [a,v] of Object.entries(settings))await f.xr.writeParameter(a,v);
-    const before=await f.control.capture(),p=await captureChannelPreset(f.xr,f.control,1,['eq','compressor','gate'],undefined,true);
+    const before=await f.control.capture(),p=await captureChannelPreset(f.xr,f.control,1,['eq','compressor','gate','hpf'],undefined,true);
     assert.deepEqual(await f.control.capture(),before,'capture writes no audio or global preferences');
     const imported=validateChannelPreset(JSON.parse(JSON.stringify(p)));
     const plan=await previewChannelPreset(f.xr,f.control,imported,3);

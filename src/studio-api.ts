@@ -1,3 +1,4 @@
+import {measuredRoomProfile} from '../shared/room-eq.js';
 import {ParameterLinks} from './parameter-links.js';
 import {capturePortable,portableFromEntry,previewPortable,previewPortableBackup} from './portable-scenes.js';
 import {validatePortableScene} from '../shared/portable-scene.js';
@@ -13,6 +14,10 @@ import type {XR18} from './xr18.js';
 import type {Access,User} from './access.js';
 import {LibraryStore} from './library-store.js';
 import {ShowControl,validateFx} from './show-control.js';
+import {presetSection,presetClassification,type ChannelPreset} from '../shared/channel-preset.js';
+import {prepareKit,previewKit} from './preset-recipes.js';
+import type {MixerModelId} from '../shared/mixer-models.js';
+import {importNativeChannel,exportNativeChannel} from './native-channel.js';
 import {captureChannelPreset, previewChannelPreset, validateChannelPreset, convertChannelPreset} from './channel-presets.js';
 import {FxPresets} from './fx-presets.js';
 import {MixerSync} from './mixer-sync.js';
@@ -43,11 +48,26 @@ export class StudioApi {
   if(account&&req.method==='DELETE'){send(this.access.remove(account[1]!));return true;}
   if(path==='/api/audit'&&req.method==='GET'){send(this.access.audit());return true;}
   if(path==='/api/library'&&req.method==='GET'){const signature=this.patchSignature?.();
-   send(['scene','channel-preset','fx','native-scene','fx-backup','parameter-backup','scene-recall-backup','output-recall-backup','channel-operation-backup','mix-preparation-backup','portable-scene','portable-scene-backup','balance-sheet'].flatMap(k=>this.library.list(k)).map(entry=>{
+   send(['scene','monitor-report','room-profile','channel-kit','channel-preset','fx','native-scene','fx-backup','parameter-backup','scene-recall-backup','output-recall-backup','channel-operation-backup','mix-preparation-backup','portable-scene','portable-scene-backup','balance-sheet'].flatMap(k=>this.library.list(k)).map(entry=>{
+    if(entry.kind==='channel-preset'){
+     const stored=entry.data as {originalChn?:string};
+     return {...entry,data:validateChannelPreset(entry.data),hasOriginalChn:typeof stored.originalChn==='string'};
+    }
     if(entry.kind!=='balance-sheet')return entry;
     const {patchSignature,...data}=entry.data as {patchSignature?:string;sceneId:string;notes:string;updatedAt:string};
     return {...entry,data:{...data,patchChanged:!!patchSignature&&signature!==patchSignature}};
    }));return true;}
+  const nativeChannel = /^\/api\/library\/([a-f0-9-]+)\/chn\/(left|right|original)$/.exec(path);
+  if(nativeChannel && req.method==='GET'){
+   const entry=this.library.get(nativeChannel[1]!);
+   if(entry.kind!=='channel-preset')throw Error('Preset de canal BandPilot invalide.');
+   if(nativeChannel[2]==='original'){
+    const original=(entry.data as {originalChn?:string}).originalChn;
+    if(typeof original!=='string')throw Error('Fichier original absent.');
+    send({content:original});return true;
+   }
+   send({content:exportNativeChannel(entry.data,nativeChannel[2] as 'left'|'right')});return true;
+  }
   if(path==='/api/library/preset-options'&&req.method==='GET'){
    const state=this.xr.parameterState();
    send({model:this.xr.model().id,family:this.xr.model().family,monitorOutputs:this.xr.model().monitorOutputs,channels:Array.from({length:this.xr.model().channels},(_,i)=>({channel:i+1,name:state[`/ch/${String(i+1).padStart(2,'0')}/config/name`]?.value??''}))});return true;
@@ -106,6 +126,37 @@ export class StudioApi {
    else if(req.method==='POST'&&command[2]==='apply'){const d=await body(req);if(d.confirm!==true)throw Error('Confirmation requise');send(await this.commands.apply(command[1]!,d.token));}
    else throw Error('Méthode non autorisée');return true;
   }
+  const classificationEdit=/^\/api\/library\/([a-f0-9-]+)\/classification$/.exec(path);
+  if(classificationEdit&&req.method==='POST'){
+   if(user.role!=='admin')throw Error('Accès administrateur requis');
+   const d=await body(req),entry=this.library.get(classificationEdit[1]!);
+   if(entry.kind!=='channel-preset')throw Error('Preset de canal BandPilot invalide.');
+   const previous=validateChannelPreset(entry.data).classification??null;
+   if(JSON.stringify(previous)!==JSON.stringify(d.previous==null?null:presetClassification(d.previous)))throw Error('Classement modifié. Rouvre le preset.');
+   const data={...(entry.data as ChannelPreset)};
+   if(d.classification===null)delete data.classification;
+   else data.classification=presetClassification(d.classification);
+   this.library.update(entry.id,data);send({ok:true});return true;
+  }
+  const noteEdit=/^\/api\/library\/([a-f0-9-]+)\/notes$/.exec(path);
+  if(noteEdit&&req.method==='POST'){
+   const d=await body(req),entry=this.library.get(noteEdit[1]!);
+   if(entry.kind!=='channel-preset')throw Error('Preset de canal BandPilot invalide.');
+   const preset=validateChannelPreset(entry.data);
+   if(JSON.stringify(preset.notes??null)!==JSON.stringify(d.previous??null))throw Error('Fiche modifiée. Rouvre le preset.');
+   this.library.update(entry.id,{...(entry.data as object),...validateChannelPreset({...preset,notes:d.notes})});send({ok:true});return true;
+  }
+  if(path==='/api/library/kit/preview'&&req.method==='POST'){
+   send(await previewKit(this.xr,this.show.console,await body(req)));return true;
+  }
+  if(path==='/api/library/kit/save-strip'&&req.method==='POST'){
+   const d=await body(req),kit=prepareKit(d.kit,this.xr.model().id),row=kit.rows[0]!;
+   if(kit.rows.length!==1||row.source.kind!=='preset')throw Error('Sélection de tranche invalide.');
+   const preset=row.source.preset;
+   const filter=(values:Record<string,string|number>)=>Object.fromEntries(Object.entries(values).filter(([path])=>row.sections.includes(presetSection(path)!)));
+   const data=validateChannelPreset({...preset,...(d.classification===undefined?{}:{classification:d.classification}),sections:row.sections,sourceChannel:row.channel,values:filter(preset.values),...(preset.version===2?{rightValues:filter(preset.rightValues)}:{})});
+   send(this.library.save('channel-preset',d.name,data));return true;
+  }
   if(path==='/api/library/convert-channel'&&req.method==='POST'){
    if(user.role!=='admin')throw Error('Accès administrateur requis');const d=await body(req);if(d.confirm!==true)throw Error('Confirmation requise');
    const e=this.library.get(String(d.sourceId));if(e.kind!=='channel-preset')throw Error('Preset de canal BandPilot invalide.');
@@ -131,7 +182,15 @@ export class StudioApi {
   }
   if(path==='/api/library'&&req.method==='POST'){
    const d=await body(req);let value:unknown;
-   if(d.kind==='scene')value=d.data===undefined?(d.complete===true?await this.show.console.capture():this.show.capture()):this.show.validateScene(d.data);
+   if(d.kind==='native-channel'){
+    const omitted:string[]=[];
+    const preset=importNativeChannel(d.data,this.xr.model().id,omitted);
+    const entry=this.library.save('channel-preset',d.name,{...preset,originalChn:d.data});
+    send({...entry,data:preset,hasOriginalChn:true,omitted});return true;
+   }
+   if(d.kind==='room-profile')value=measuredRoomProfile(d.data);
+   else if(d.kind==='channel-kit')value=prepareKit(d.data,(d.data as {model:MixerModelId})?.model);
+   else if(d.kind==='scene')value=d.data===undefined?(d.complete===true?await this.show.console.capture():this.show.capture()):this.show.validateScene(d.data);
    else if(d.kind==='portable-scene')value=validatePortableScene(d.data);
    else if(d.kind==='channel-preset')value=validateChannelPreset(d.data);
    else if(d.kind==='fx')value=validateFx(d.data);
@@ -240,7 +299,7 @@ export class StudioApi {
   }
   if(path==='/api/library/group-mute/preview'&&req.method==='POST'){if(user.role!=='admin')throw Error('Accès administrateur requis');send(await previewGroupMute(this.xr,this.show.console,await body(req)));return true;}
   if(path==='/api/library/group-adjust/preview'&&req.method==='POST'){send(await previewGroupedAdjustment(this.xr,this.show.console,await body(req)));return true;}
-  if(path==='/api/library/group-adjust/apply'&&req.method==='POST'){const d=await body(req);if(d.confirm!==true)throw Error('Confirmation requise');send(await this.show.console.apply(d.token));return true;}
+  if((path==='/api/library/group-adjust/apply'||path==='/api/library/kit/apply')&&req.method==='POST'){const d=await body(req);if(d.confirm!==true)throw Error('Confirmation requise');send(await this.show.console.apply(d.token));return true;}
   if(item&&req.method==='POST'&&this.library.get(item[1]!).kind==='channel-operation-backup'){
    const d=await body(req);
    if(item[2]==='preview')send(await previewChannelBackup(this.xr,this.show.console,this.library,item[1]!));

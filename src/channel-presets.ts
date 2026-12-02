@@ -1,5 +1,5 @@
 import {MIXER_MODELS, type MixerModelId} from '../shared/mixer-models.js';
-import {PRESET_SECTIONS, presetSection, type ChannelPreset, type PresetSection} from '../shared/channel-preset.js';
+import {PRESET_SECTIONS, presetSection, presetClassification, type ChannelPreset, type PresetSection} from '../shared/channel-preset.js';
 import {supportsMixerAddress} from './mixer-capabilities.js';
 import {validateWire, type Value} from './parameters.js';
 import type {XR18} from './xr18.js';
@@ -9,7 +9,7 @@ import {STEREO_LINK_GROUPS} from '../shared/stereo-link.js';
 
 const prefix = (channel: number) => `/ch/${String(channel).padStart(2, '0')}/`;
 export function validateSections(input: unknown): PresetSection[] {
-  if (!Array.isArray(input) || !input.length || input.length > 3 || new Set(input).size !== input.length || input.some(s => !PRESET_SECTIONS.includes(s))) throw Error('Choisis au moins un traitement : EQ, compresseur ou gate.');
+  if (!Array.isArray(input) || !input.length || input.length > PRESET_SECTIONS.length || new Set(input).size !== input.length || input.some(s => !PRESET_SECTIONS.includes(s))) throw Error('Choisis au moins un traitement.');
   return PRESET_SECTIONS.filter(s => input.includes(s));
 }
 function validateChannel(channel: unknown, count: number): asserts channel is number {
@@ -20,7 +20,7 @@ export function validateChannelPreset(input: unknown): ChannelPreset {
   if (!p || p.format !== 'bandpilot-channel-preset' || ![1,2].includes(p.version) || typeof p.model !== 'string' || !Object.hasOwn(MIXER_MODELS, p.model)) throw Error('Preset de canal BandPilot invalide.');
   const model = MIXER_MODELS[p.model as MixerModelId];
   validateChannel(p.sourceChannel, model.channels);
-  const sections = validateSections(p.sections);
+  let sections = validateSections(p.sections);
   if(p.version===2){
     if(p.stereo!==true||typeof p.linked!=='boolean'||model.family!=='xair'||p.sourceChannel%2!==1||p.sourceChannel+1>model.channels)throw Error('Paire stéréo invalide pour ce modèle.');
     const left=validateChannelPreset({...p,version:1}),right=validateChannelPreset({...p,version:1,sourceChannel:p.sourceChannel+1,values:p.rightValues});
@@ -28,6 +28,13 @@ export function validateChannelPreset(input: unknown): ChannelPreset {
     return {...left,version:2,stereo:true,linked:p.linked,rightValues:right.values};
   }
   if (!p.values || typeof p.values !== 'object' || Array.isArray(p.values) || !Object.keys(p.values).length || Object.keys(p.values).length > 100) throw Error('Réglages du preset invalides.');
+  // Older mono and stereo files stored HPF leaves inside EQ. Derive the
+  // selectable blocks from the actual payload without inventing missing values.
+  const paths = Object.keys(p.values);
+  if (sections.includes('eq') && !sections.includes('hpf') && paths.some(path => presetSection(path) === 'hpf')) {
+    sections = sections.filter(section => section !== 'eq' || paths.some(path => presetSection(path) === 'eq'));
+    sections.push('hpf');
+  }
   const values: Record<string, Value> = {};
   for (const [path, value] of Object.entries(p.values)) {
     const section = presetSection(path), address = prefix(p.sourceChannel) + path;
@@ -37,8 +44,12 @@ export function validateChannelPreset(input: unknown): ChannelPreset {
     if (path.endsWith('/keysrc') && value !== 0) throw Error('Ce traitement utilise une sidechain externe. Retire-le de la sélection.');
     values[path] = value;
   }
+  const notes = p.notes;
+  if (notes !== undefined && (!notes || typeof notes!=='object' ||
+      Object.keys(notes).some(key=>!['microphone','placement','reason'].includes(key)) ||
+      [notes.microphone,notes.placement,notes.reason].some(v=>typeof v!=='string'||v.length>600))) throw Error('Fiche de prise invalide.');
   if (sections.some(s => !Object.keys(values).some(p => presetSection(p) === s))) throw Error('Traitement sélectionné absent du preset.');
-  return {format: 'bandpilot-channel-preset', version: 1, model: p.model, sourceChannel: p.sourceChannel, sections, values};
+  return {format: 'bandpilot-channel-preset', version: 1, model: p.model, sourceChannel: p.sourceChannel, sections, values,...(p.classification!==undefined?{classification:presetClassification(p.classification)}:{}),...(notes?{notes}: {})};
 }
 
 export async function captureChannelPreset(xr: XR18, control: ConsoleControl, channel: unknown, selected: unknown, sceneValues?: Record<string, Value>,stereo=false): Promise<ChannelPreset> {

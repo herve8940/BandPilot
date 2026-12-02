@@ -1,3 +1,5 @@
+import type {Value} from './parameters.js';
+import {ChannelPeaks,PEAK_MEMORY_MS} from '../shared/channel-peaks.js';
 import {trackResonance,sustainedResonance,type Resonance} from '../shared/resonance-tracker.js';
 import {randomUUID} from 'node:crypto';
 import type {XR18} from './xr18.js';
@@ -5,7 +7,7 @@ import type {XR18} from './xr18.js';
 export type RtaTarget={kind:'ch'|'bus'|'lr'|'aux'|'fxrtn';n:number};
 type Frame={bands:number[];at:number};
 type RingPass={id:string;owner:string;bus:number;linked:boolean;until:number;candidate:Resonance|null;applying:boolean};
-type Session={ring?:RingPass;token:string;generation:number;source:number;post:boolean;previous:{source:number;post:boolean};expires:number;ready:number;frame:Frame|null};
+type Session={monitorPeaks?:ChannelPeaks;route?:Record<string,Value>;peaks?:ChannelPeaks;channel?:number;ring?:RingPass;token:string;generation:number;source:number;post:boolean;previous:{source:number;post:boolean};expires:number;ready:number;frame:Frame|null};
 export const RTA_LEASE_MS=6000;
 /** One console analyser, shared across all clients. Monitoring changes display selection only. A separate
  * one-shot correction requires an explicitly armed pass on the monitored bus. */
@@ -20,10 +22,18 @@ export class EqRta {
    const s=this.session,now=this.clock();
    if(!s||!Number.isFinite(f.at)||now<s.ready||f.at<s.ready||f.at>now+1000||f.bands.length!==100||!f.bands.every(Number.isFinite))return;
    s.frame={bands:[...f.bands],at:f.at};
+   s.peaks?.update(f,now);
+   s.monitorPeaks?.update(f,now);
    if(s.ring)s.ring.candidate=trackResonance(s.ring.candidate,f,now);
   });
+  xr.on('parameter',({address,value}:{address:string;value:Value})=>{
+   const s=this.session;
+   if(s?.route&&Object.hasOwn(s.route,address)&&s.route[address]!==value){
+    s.route[address]=value;s.frame=null;delete s.peaks;s.ready=this.clock()+350;
+   }
+  });
   xr.on('reset',()=>{this.session=null;});
-  xr.on('osc-reply',(m:{address:string;args:unknown[]})=>{const s=this.session;if(s&&((m.address==='/-stat/rta/source'&&m.args[0]!==s.source)||(m.address==='/-stat/rta/pos'&&m.args[0]!==Number(s.post)))){s.frame=null;delete s.ring;s.ready=this.clock()+350;}});
+  xr.on('osc-reply',(m:{address:string;args:unknown[]})=>{const s=this.session;if(s&&((m.address==='/-stat/rta/source'&&m.args[0]!==s.source)||(m.address==='/-stat/rta/pos'&&m.args[0]!==Number(s.post)))){s.frame=null;delete s.peaks;delete s.ring;s.ready=this.clock()+350;}});
   this.timer=setInterval(()=>{if(this.session&&this.session.expires<this.clock())void this.serial(async()=>{if(this.session&&this.session.expires<this.clock())await this.release();}).catch(()=>{});},1000);this.timer.unref();
  }
  private serial<T>(fn:()=>Promise<T>):Promise<T>{const next=this.tail.then(fn,fn);this.tail=next.catch(()=>{});return next;}
@@ -61,9 +71,17 @@ export class EqRta {
   if(typeof post!=='boolean')throw Error('Position RTA invalide.');
   const source=this.source(target);this.starting=true;try{const generation=this.xr.connectionId(),previous=await this.selection();
   if(generation!==this.xr.connectionId())throw Error('Connexion modifiée');
-  const s:Session={token:randomUUID(),generation,source,post,previous,expires:this.clock()+RTA_LEASE_MS,ready:this.clock()+350,frame:null};
+  const s:Session={channel:target.kind==='ch'?target.n:undefined,token:randomUUID(),generation,source,post,previous,expires:this.clock()+RTA_LEASE_MS,ready:this.clock()+350,frame:null};
   this.session=s;
-  try{this.xr.setRtaSource(source,post);if(!await this.verifySelection({source,post},generation))throw Error('Source RTA non vérifiable sur cette console.');this.xr.subscribeAnalysis();return {token:s.token,...this.info()};}
+  try{this.xr.setRtaSource(source,post);if(!await this.verifySelection({source,post},generation))throw Error('Source RTA non vérifiable sur cette console.');if(s.channel){
+    const prefix='/ch/'+String(s.channel).padStart(2,'0')+'/';
+    const paths=['config/insrc','config/rtnsrc','preamp/rtnsw'].map(leaf=>prefix+leaf).filter(a=>this.xr.supports(a));
+    // A mixer with unanswered routing queries can still display its spectrum.
+    try{s.route=Object.fromEntries(await Promise.all(paths.map(async a=>[a,await this.xr.readParameter(a)])));}catch{}
+    if(this.session!==s||generation!==this.xr.connectionId())throw Error('Connexion modifiée');
+    s.peaks=new ChannelPeaks();s.ready=this.clock()+350;
+   }
+   this.xr.subscribeAnalysis();return {token:s.token,...this.info()};}
   catch(e){await this.release().catch(()=>{});throw e;}
   }finally{this.starting=false;}
  });}
@@ -75,9 +93,43 @@ export class EqRta {
   const observed=await this.selection();
   if(this.session!==s||s.generation!==this.xr.connectionId())throw Error('Connexion modifiée');
   if(observed.source!==s.source||observed.post!==s.post){this.session=null;throw Error('La source RTA a changé ailleurs. Relance le spectre pour cette tranche.');}
+  if(s.channel&&!s.peaks){s.peaks=new ChannelPeaks();s.ready=this.clock()+350;}
   s.expires=this.clock()+RTA_LEASE_MS;this.xr.subscribeAnalysis();
-  return {...this.info(),ringReadyId:s.ring&&s.ring.until>this.clock()&&sustainedResonance(s.ring.candidate)?s.ring.id:null,frame:s.frame&&this.clock()-s.frame.at<1500?s.frame:null};
+  return {...this.info(),channelPeaks:s.peaks?.recent(this.clock()),ringReadyId:s.ring&&s.ring.until>this.clock()&&sustainedResonance(s.ring.candidate)?s.ring.id:null,frame:s.frame&&this.clock()-s.frame.at<1500?s.frame:null};
  });}
+ async monitorInput(token:unknown,channel:number){
+  await this.read(token);
+  const s=this.session,history=s?.peaks;
+  if(!s||s.token!==token||s.channel!==channel||!s.route||!history)throw Error('Relance le repérage sur cette entrée.');
+  const route={...s.route},tracker=new ChannelPeaks();
+  const check=()=>{
+   const now=this.clock();
+   if(this.session!==s||s.peaks!==history||s.monitorPeaks!==tracker||s.expires<=now||s.generation!==this.xr.connectionId()||
+      !this.xr.status().connected||!this.xr.status().writesEnabled)throw Error('Correction arrêtée.');
+  };
+  const verify=async()=>{
+   check();await this.read(token);
+   if(!s.frame||this.clock()-s.frame.at>=1500)throw Error('En attente de mesure');
+   for(const [address,value] of Object.entries(route))if(await this.xr.readParameter(address)!==value)throw Error('Relance le repérage sur cette entrée.');
+   check();
+  };
+  if(!s.frame||this.clock()-s.frame.at>=1000)throw Error('En attente de mesure');
+  s.monitorPeaks=tracker;
+  return {check,verify,current:()=>tracker.current(this.clock()),close:()=>{if(s.monitorPeaks===tracker)delete s.monitorPeaks;}};
+ }
+ async channelPeak(token:unknown,channel:unknown,anchor:unknown){
+  await this.read(token);
+  const s=this.session,history=s?.peaks;
+  const peak=history?.recent(this.clock()).find(p=>p.anchor===anchor);
+  if(!s||s.token!==token||!s.route||!history||s.channel!==channel||!peak)throw Error('Relance le repérage sur cette entrée.');
+  const check=()=>{
+   const now=this.clock();
+   if(this.session!==s||history!==s.peaks||s.generation!==this.xr.connectionId()||
+      s.expires<=now||now-peak.at>=PEAK_MEMORY_MS)throw Error('Relance le repérage sur cette entrée.');
+  };
+  check();
+  return {channel:s.channel!,hz:peak.hz,check};
+ }
  armRing(token:unknown,owner:string,bus:unknown,linked:unknown,id:unknown){
   const s=this.session;
   if(!s||s.token!==token||this.xr.mode!=='real'||!this.xr.status().writesEnabled||!this.xr.status().connected||s.generation!==this.xr.connectionId()||

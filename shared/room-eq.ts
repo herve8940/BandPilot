@@ -2,6 +2,15 @@ export const GEQ_KEYS='20 25 31.5 40 50 63 80 100 125 160 200 250 315 400 500 63
 export const ROOM_FREQUENCIES=[20,25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000];
 type Sample=[number,number];
 export type RoomTarget={lowDb:number;highDb:number};
+export type RoomProfile={version:1;position:string;curve:Sample[]};
+
+/** Keep the measured third-octave levels used for suggestions, independently of any console or EQ setting. */
+export function measuredRoomProfile(input:unknown):RoomProfile {
+ const data=input as RoomProfile;
+ if(data?.version!==1||typeof data.position!=='string'||data.position.length>120)throw Error('Profil de salle invalide.');
+ const {centres}=roomAnalysis(data.curve);
+ return {version:1,position:data.position.trim(),curve:centres.map(({hz,db})=>[hz,db])};
+}
 export type RoomEstimate={hz:number;measured:number;target:number;estimated:number}[];
 const targetError='Courbe cible invalide. Choisis des écarts de −6 à +6 dB par pas de 0,5 dB.';
 export function roomTarget(raw:unknown):RoomTarget{

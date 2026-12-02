@@ -1,11 +1,17 @@
-import {AIR_PARAMETER_ADDRESSES} from './parameters.js';
+import {AIR_PARAMETER_ADDRESSES,PARAMETERS} from './parameters.js';
 import type {MixerProfile} from '../shared/mixer-models.js';
+/** Read-only topology used to guard portable scene recalls. */
+export function x32Topology(address:string){
+ return /^\/config\/chlink\/(\d+)-(\d+)$|^\/config\/linkcfg\/(preamp|eq|dyn|fdrmute)$|^\/ch\/\d{2}\/(?:config\/source|(?:dyn|gate)\/keysrc)$/.test(address);
+}
 /** Explicit surface for each protocol. No X-Air routing/FX vector is sent to an X32. */
 export function supportsMixerAddress(p:MixerProfile,a:string):boolean {
  const ch=/^\/ch\/(\d\d)\/(.+)$/.exec(a),bus=/^\/bus\/(\d+)\/(.+)$/.exec(a),head=/^\/headamp\/(\d+)\//.exec(a),dca=/^\/dca\/(\d+)\/(.+)$/.exec(a);
  if(ch&&(Number(ch[1])<1||Number(ch[1])>p.channels))return false;
  if(bus&&(Number(bus[1])<1||Number(bus[1])>p.buses))return false;
  if(dca&&(Number(dca[1])<1||Number(dca[1])>p.dca))return false;
+ const solo=/^\/-stat\/solosw\/(\d\d)$/.exec(a);
+ if(solo)return Number(solo[1])>=1&&Number(solo[1])<=p.channels;
  if(p.family==='xair'){
   if(head&&Number(head[1])>p.micPreamps)return false;
   const aux=/^\/routing\/aux\/(\d+)\//.exec(a);
@@ -15,8 +21,9 @@ export function supportsMixerAddress(p:MixerProfile,a:string):boolean {
    if(a.endsWith('/preamp/rtnsw')||a.endsWith('/config/rtnsrc'))return false;
    if(ch&&ch[2]==='preamp/rtntrim')return false;
   }
-  return AIR_PARAMETER_ADDRESSES.has(a)||/^\/-stat\/solosw\/(0[1-9]|1[0-6])$/.test(a)||/^\/-stat\/rta\/(source|pos)$/.test(a)||/^\/fx\/[1-4]\/par$/.test(a)||a.startsWith('/-prefs/');
+  return AIR_PARAMETER_ADDRESSES.has(a)||/^\/-stat\/rta\/(source|pos)$/.test(a)||/^\/fx\/[1-4]\/par$/.test(a)||a.startsWith('/-prefs/');
  }
+ if(x32Topology(a))return Object.hasOwn(PARAMETERS,a);
  if(head||a.startsWith('/routing/')||a.startsWith('/config/')||a.startsWith('/fx/')||a.startsWith('/rtn/')||a.startsWith('/fxsend/')||a.startsWith('/-stat/'))return false;
  const config=/^config\/(name|color)$/;
  const mix=/^mix\/(fader|on|pan|lr)$/;
@@ -31,9 +38,11 @@ export function supportsMixerAddress(p:MixerProfile,a:string):boolean {
 }
 export function toMixerAddress(p:MixerProfile,a:string){
  if(p.family!=='x32')return a;
+ if(a==='/config/linkcfg/preamp')return '/config/linkcfg/hadly';
  return a.replace(/^\/lr\//,'/main/st/').replace(/^\/bus\/(\d+)\//,(_,n)=>`/bus/${String(n).padStart(2,'0')}/`).replace(/^(\/ch\/\d\d\/mix)\/lr$/,'$1/st');
 }
 export function fromMixerAddress(p:MixerProfile,a:string){
  if(p.family!=='x32')return a;
+ if(a==='/config/linkcfg/hadly')return '/config/linkcfg/preamp';
  return a.replace(/^\/main\/st\//,'/lr/').replace(/^\/bus\/0?(\d+)\//,(_,n)=>`/bus/${Number(n)}/`).replace(/^(\/ch\/\d\d\/mix)\/st$/,'$1/lr');
 }

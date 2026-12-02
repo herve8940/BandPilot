@@ -7,19 +7,21 @@ import {useMixerModel} from './MixerModel';
 import type {Plan} from './SoundCoach';
 import './expert/studio-additions.css';
 
+import {OutputSceneRecallPanel} from './OutputSceneRecallPanel';
 type Props={
+ onUpdated?:()=>Promise<void>;
  entries:LibraryEntry[];sources:LibraryEntry[];admin:boolean;busy:boolean;canWrite:boolean;
  run:(label:string,task:()=>Promise<string|void>)=>Promise<void>;
  onPreview:(entry:LibraryEntry,plan:Plan)=>void;onExport:(entry:LibraryEntry)=>void;onRemove:(entry:LibraryEntry)=>void;
 };
 
-export function PortableScenesPanel({entries,sources,admin,busy,canWrite,run,onPreview,onExport,onRemove}:Props){
+export function PortableScenesPanel({entries,sources,admin,busy,canWrite,run,onPreview,onExport,onRemove,onUpdated}:Props){
  const model=useMixerModel();
  const [name,setName]=useState(''),[sourceId,setSourceId]=useState(''),[nativeSource,setNativeSource]=useState('');
  const [recall,setRecall]=useState('');
  const source=sources.find(e=>e.id===sourceId);
  const sourceNeedsModel=source&&(source.kind==='native-scene'||!(source.data as {model?:string}).model);
- const available=model.family==='xair';
+ const available=model.family==='xair'||model.family==='x32';
  const editing=entries.find(e=>e.id===recall);
  const canCapture=admin&&!busy&&name.trim()&&(source?(!sourceNeedsModel||!!nativeSource):available);
  const capture=()=>void run('portable-capture',async()=>{
@@ -31,7 +33,7 @@ export function PortableScenesPanel({entries,sources,admin,busy,canWrite,run,onP
  });
  return <section className="portable-scenes" aria-label={tx('Scènes portables')}>
   <header className="library-section-heading"><div><h3>{tx('Scènes portables')}</h3>
-   <p>{tx(PORTABLE_MODEL)} {tx('Transfère les noms, couleurs, niveaux, mutes, panoramas et EQ de pistes mono ou de paires stéréo complètes. Le format JSON peut être importé sur un autre BandPilot.')}</p></div></header>
+   <p>{tx(PORTABLE_MODEL)} {tx('Choisis les tranches et les traitements à transférer. Les scènes récentes proposent aussi la dynamique et jusqu’à quatre slots FX compatibles.')}</p></div></header>
   {admin&&<fieldset className="scene-save feature-actions" disabled={busy}>
    <label>{tx('Nom de la scène')}<input value={name} maxLength={120} onChange={e=>setName(e.target.value)}/></label>
    <label>{tx('Source de la scène')}<select value={sourceId} onChange={e=>{setSourceId(e.target.value);setNativeSource('');}}>
@@ -58,6 +60,7 @@ export function PortableScenesPanel({entries,sources,admin,busy,canWrite,run,onP
     </article>;
    })}
   </div>
+  {admin&&editing&&available&&!!(editing.data as PortableScene).fx?.length&&<OutputSceneRecallPanel key={'fx'+editing.id+model.id} entry={editing} canWrite={canWrite} onUpdated={onUpdated??(async()=>{})}/>}
   {admin&&editing&&available&&<PortableMapping key={editing.id+':'+model.id} entry={editing} busy={busy} canWrite={canWrite} run={run} onPreview={onPreview}/>}
  </section>;
 }
@@ -88,7 +91,7 @@ function PortableMapping({entry,busy,canWrite,run,onPreview}:{entry:LibraryEntry
   <p>{tx('Associe les entrées et coche les réglages à transférer. Une paire stéréo doit rejoindre une paire déjà liée, en gardant gauche et droite. Les options de liaison restent inchangées.')}</p>
   <fieldset disabled={busy} className="feature-actions">
    <legend>{tx('Réglages à transférer')}</legend>
-   {PORTABLE_SECTIONS.map(s=><label key={s} className="portable-toggle"><input type="checkbox" checked={sections.includes(s)} onChange={e=>setSections(e.target.checked?[...sections,s]:sections.filter(x=>x!==s))}/>{tx(PORTABLE_LABELS[s])}</label>)}
+   {PORTABLE_SECTIONS.filter(s=>s!=='gate'&&s!=='compressor'||scene.tracks.some(t=>t[s]!==undefined)).map(s=><label key={s} className="portable-toggle"><input type="checkbox" checked={sections.includes(s)} onChange={e=>setSections(e.target.checked?[...sections,s]:sections.filter(x=>x!==s))}/>{tx(PORTABLE_LABELS[s])}</label>)}
   </fieldset>
   <div className="feature-actions">
    <button type="button" disabled={busy} onClick={()=>setMapping(Object.fromEntries(scene.tracks.filter(track=>(!track.linked||paired(track.channel))&&track.channel<=model.channels).map(track=>[track.channel,track.channel])))}>{tx('Garder les mêmes numéros')}</button>

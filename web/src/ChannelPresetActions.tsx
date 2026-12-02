@@ -46,7 +46,7 @@ export function ChannelPresetActions({channel,name,model,online,canWrite,mode}:{
     </header>
     {view&&<div id={panelId} ref={formRef} className="preset-tools-content">
       <div className="preset-form-title"><h3>{tx(view==='save'?'Sauvegarder cette entrée':'Restaurer sur cette entrée')}</h3><button type="button" disabled={busy} aria-label={tx('Fermer')} onClick={()=>setView(null)}><X size={16}/></button></div>
-      <p className="preset-note">{tx('EQ, compresseur et gate uniquement. Gain, 48 V, volumes, retours et routage restent inchangés.')}</p>
+      <p className="preset-note">{tx('Coupe-bas, EQ, compresseur et gate. Gain, 48 V, volumes, retours et routage restent inchangés.')}</p>
       <form onSubmit={event=>{event.preventDefault();void run(async()=>{
         if(view==='save'){
           if(!online||!sections.length||!presetName.trim())return;

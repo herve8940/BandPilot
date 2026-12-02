@@ -1,0 +1,324 @@
+BandPilot 2.3.17-dev.3 — Mixage X-Air / M-Air
+
+Cette DEV reprend la 2.3.16 publiée, y compris le correctif Windows GetProjectName
+et le pont REAPER 1.5.1. MIDI reste au périmètre précédent, sans nouvelle fonction.
+
+Fonctions terminées dans ce lot
+
+- Liens de paramètres communs aux commandes directes des écrans Console,
+  Expert et Surfaces. Définitions partagées par modèle, enregistrement sans
+  écriture audio, import explicite des anciennes définitions du navigateur.
+  Un seul contrôleur peut activer ces liens à la fois. Les changements sur un
+  autre écran invalident la session. L'activation s'arrête au changement de
+  console, à la perte de connexion et au passage en arrière-plan. Un bail de
+  15 secondes renouvelé libère également un navigateur fermé brutalement.
+  Les rappels de scènes et de presets gardent leur propre sélection.
+- Plusieurs groupes continus peuvent contrôler simultanément des destinations
+  distinctes. Le chevauchement des adresses, y compris les compagnons stéréo,
+  est refusé. Façade et retours restent indépendants. Chaque groupe s'active
+  explicitement ; l'arrêt conserve les niveaux. Les écarts et les niveaux à
+  moins l'infini sont préservés. Le suivi des retouches individuelles conserve
+  son comportement existant ; l'annulation restitue le dernier mouvement.
+- Surfaces : widgets de groupe et paramètres de canal (panorama, coupe-bas,
+  EQ, gain d'une bande EQ, compresseur, gate). Export/import JSON par modèle,
+  avec aperçu des surfaces avant remplacement. Aucune activation au chargement.
+  Les anciennes surfaces conservent leur format et leur comportement.
+- Scènes portables stéréo entre les modèles X-Air et M-Air pris en charge :
+  paires complètes gauche/droite vers des paires déjà liées. Les préférences
+  globales de liaison sont lues, jamais modifiées par le rappel. Les différences
+  des traitements indépendants sont conservées. Une famille partagée avec
+  des valeurs incompatibles est refusée. Les protections et l'historique de
+  restauration couvrent les deux côtés. Gain, 48 V et routage restent exclus.
+- Correction acoustique : cible plate inchangée par défaut ou cible personnelle
+  de graves et d'aigus relative à 1 kHz. Atténuations seules, plafonnées par le
+  choix utilisateur et la réserve réelle du GEQ. Graphique séparant mesure,
+  préférence cible et résultat estimé aux bandes du GEQ. Une nouvelle mesure
+  reste nécessaire pour vérifier le résultat acoustique après application.
+- Interface et messages disponibles en français, anglais, italien, espagnol
+  et allemand, dans les écrans existants.
+
+Périmètre assumé
+
+Il ne s'agit pas d'une équivalence universelle avec Mixing Station. Les fonctions
+avancées restent réservées aux modèles X-Air / M-Air réellement pris en charge.
+L'adaptateur X32 garde son périmètre existant. WING et les autres protocoles ne
+sont pas annoncés comme pris en charge. La compensation de gain garde sa chaîne
+existante, sans prétendre résoudre tous les routages et traitements possibles.
+Les groupes logiciels ne remplacent pas des DCA matériels lorsque leurs membres
+se chevauchent. Aucun ring-out autonome n'est lancé et aucune mesure synthétique
+n'est présentée comme une validation de la console ou de la salle réelle.
+
+Validation
+
+Les tests couvrent les anciennes données, les modèles à 2 et 6 retours,
+la concurrence, les changements de connexion et de topologie, les protections,
+les annulations, les limites du GEQ et l'interface. Le smoke test Electron utilise
+un profil temporaire en simulation, sans MIDI ni commande à une console réelle.
+La validation physique avec les consoles et l'écoute du résultat restent à faire.
+
+Correctif DEV.2 — affichage des presets
+
+Les blocs Sauvegarder / Restaurer pouvaient s’accumuler en changeant de canal
+ou de vue Expert. Le panneau de presets et celui du gain compensé avaient la
+même identité React. Leurs identités sont maintenant distinctes. Test de
+régression reproduisant le doublon avant correction, puis navigation répétée
+Canal / Mélangeur / Surfaces dans React et dans l’application empaquetée.
+Aucune sauvegarde ni publication n’était déclenchée par ces doublons visuels.
+
+DEV.3 — commandes de mixage et surfaces étendues
+
+- Mélangeur : mode Gains / trims activé explicitement, non mémorisé. Les entrées
+  utilisent leur préampli réel selon le routage, ou le trim USB / retour.
+  Les sources inconnues et les entrées sans gain réglable restent désactivées.
+  Changer de banque, destination, routage ou connexion désactive ce mode ;
+  les sorties et groupes gardent leurs faders de volume. Aucun gain automatique.
+- Surfaces : bus, départs/retours FX, DCA et Main dans les contrôles compatibles.
+  Les bus internes sont identifiés sur les petits modèles. Les commandes favorites
+  locales exigent un aperçu et une confirmation ; les commandes temporisées
+  passent par l’activation existante et peuvent être arrêtées. Un identifiant
+  absent sur un autre appareil reste désactivé. Export version 2 pour ces nouveaux
+  éléments, anciennes surfaces version 1 conservées. Aucun rappel à l’import.
+- Paramètres de surface, édition groupée et liens de pistes : fréquence et Q des
+  quatre bandes EQ, seuil du compresseur et seuil du gate, avec les conversions
+  réelles X-Air. Les liaisons stéréo et protections existantes restent vérifiées.
+- Gain compensé : option explicite pour inclure tous les canaux analogiques
+  partageant un préampli. Un seul changement physique, compensation individuelle
+  des faders, envois avant fader et seuils actifs ; les canaux USB restent séparés.
+  L’aperçu nomme tous les canaux, vérifie le routage avant application et permet
+  la restauration exacte. Les trajets stéréo, Automix, inserts et clés externes
+  gardent leurs restrictions ; les limites ne sont pas corrigées par écrêtage.
+
+Comparaison fonctionnelle et travail restant
+
+Les groupes de retours séparés assurent déjà le principe MCA : variation relative
+sur les envois d’un retour choisi, sans modifier le mix façade. Les couches,
+banques, groupes logiciels, liens de paramètres, rappels sélectifs, presets,
+protections, historique et outils RTA/acoustiques forment le périmètre local.
+Ce lot termine les compléments vérifiables de ce périmètre sur le Mac.
+
+Restent des validations physiques (différents modèles, routages, écoute et
+préamplis partagés). La compensation de gain des chaînes stéréo complexes,
+le ring-out autonome et de nouveaux protocoles sont des chantiers distincts,
+non annoncés comme terminés ni activés implicitement. Le MIDI reste en pause.
+Références consultées :
+https://mixingstation.app/ms-docs/mca/
+https://mixingstation.app/ms-docs/layer-idcas/
+https://mixingstation.app/ms-docs/re-gain/
+https://mixingstation.app/ms-docs/feedback-detection/
+
+Diffusion : développement local uniquement. Ni push, ni release, ni publication.
+
+Finition demandée sur les faders
+
+Les volumes et les gains partagent un curseur métallique, un rail creusé et
+des graduations signées avec un repère à 0 dB. Les gains ont un repère ambré,
+un afficheur séparé et des touches de réglage fin. Le clavier, le glissement
+et les verrouillages sont conservés ; le double-clic ne réinitialise aucun gain.
+Le passage en lecture seule interrompt aussi un glissement déjà commencé.
+
+DEV.5 — Balance guidée, répétition, concert et console Expert
+
+Dans Régler le son, la balance ouvre directement l’entrée à mesurer. Les étapes
+vérifiées, les mesures reçues et les préférences du musicien restent distinctes.
+Répertoire permet de réordonner la setlist, y compris les rappels d’un titre déjà
+présent. Les vues pupitre de Répéter et Concert rassemblent le morceau, ses
+repères et le transport. Échap rend la navigation habituelle.
+
+Dans Console → Expert, ⌘K sur Mac (Ctrl+K au clavier PC) recherche un canal, un
+traitement ou une vue. Les vumètres ouvrent leurs tranches. Deux écrans reliés
+au même serveur peuvent partager la sélection et garder des vues différentes.
+La disposition mémorise les modules de tranche et les destinations visibles.
+Les faders fins fonctionnent aussi au toucher. Le contraste et la décroissance
+d’une crête en dB/s se règlent par écran.
+
+Sur les X-Air et M-Air compatibles, un groupe temporaire associe les paramètres
+choisis de plusieurs entrées. Le déplacement conserve les écarts et s’arrête à
+la limite commune. Délier conserve les valeurs. Les liens enregistrés restent
+disponibles pour une autre session.
+
+Dans l’EQ d’un bus de retour physique, la correction automatique exige le RTA
+de ce bus, un GEQ actif et un armement explicite. Une résonance étroite et
+persistante peut déclencher une atténuation unique, plafonnée à 2 dB, pendant
+30 secondes. Le pic électrique reste à vérifier à l’écoute. L’historique des
+scènes conserve les réglages précédents. L’essai sur matériel reste à faire.
+
+Comparaison fonctionnelle sur les modèles pris en charge
+https://mixingstation.app/ms-docs/feature-list/
+https://mixingstation.app/ms-docs/app-link/
+
+La compensation de gain d’une chaîne stéréo complexe, l’intégration RF, Waves
+SuperRack et les autres familles de consoles ne font pas partie de cette DEV.
+
+DEV.8 — 24 novembre 2026
+
+La navigation, la balance guidée, le répertoire, les pupitres de répétition et
+de concert et la console simple partagent les mêmes règles d’alignement.
+Les repères du morceau dans Concert utilisent les régions fournies par REAPER.
+Au clavier, les flèches changent la destination de mix dans la console simple.
+
+Le partage des retours et l’interface principale négocient la compression des
+fichiers JavaScript et CSS. Les lectures du transport et les tentatives de
+reconnexion du téléphone évitent les requêtes superposées. Les vumètres du
+coach actualisent leur propre vue. Les sauvegardes successives du répertoire
+conservent la dernière modification quand le stockage répond lentement.
+
+La candidate utilise Electron 45 et cible macOS 13 ou ultérieur sur Mac Intel
+et Apple Silicon. SQLite utilise le module Node-API fourni pour la plateforme.
+
+Dans Répertoire, chaque morceau peut recevoir une fiche PDF BandStudio de
+12 Mo au maximum. L’administrateur peut la joindre, la remplacer ou la retirer.
+Le lecteur hors ligne propose la navigation par page et le zoom. Les documents
+sont enregistrés dans le dossier .sheets voisin de la base du groupe.
+
+DEV.9 — reprendre un essai d’ambiance ancien
+
+Lorsque l’effet de la console diffère de l’essai enregistré, la fiche indique
+l’écart. Les dosages actuels peuvent être consultés et le suivi peut être
+terminé après confirmation. Ces deux actions préservent le mix de la console.
+
+2.3.17-dev.10 — Concert et setlist de scène
+Répéter présente les projets ouverts dans REAPER. Préparer permet de les ajouter à
+la setlist et de choisir leur ordre de passage, y compris les rappels. Concert
+suit cet ordre, affiche le morceau suivant et ouvre la fiche PDF importée. La
+lecture d’un accompagnement se lance explicitement. La vue pupitre fonctionne
+aussi avec une setlist préparée quand REAPER est fermé. Le pont 1.5.2 associe les
+projets enregistrés à leur morceau après réouverture du même fichier.
+La console conserve la taille du titre et la position des commandes entre Simple
+et Expert.
+
+2.3.17-dev.25 — Behringer XR16 sur ordinateur et Android
+
+La détection et la simulation proposent la XR16 avec 16 entrées et huit
+préamplis micro. Routage affiche Main L/R, Casque et Aux 1 à 4. Les six bus
+restent accessibles dans la console. Les retours musiciens et leurs QR utilisent
+les quatre sorties Aux, y compris les paires stéréo liées 1–2 et 3–4.
+La XR16 enregistre en stéréo sur clé. Les fonctions d’interface USB multipiste
+sont réservées aux modèles équipés. Le routage et le contrôle ont été vérifiés
+en simulation sur Mac et par OSC sur une tablette Android virtuelle.
+
+2.3.17-dev.26 — Bibliothèque de tranches et kits X-Air
+
+Dans Scènes et presets → Presets par piste, choisir une famille, un élément et un
+style. Les fiches décrivent une prise possible et le but des réglages. Les
+presets personnels acceptent aussi des notes. Le rappel permet de choisir le
+coupe-bas, l’EQ, le gate et le compresseur séparément. Les anciens fichiers
+retrouvent les quatre blocs lorsqu’ils contiennent les valeurs correspondantes.
+
+Importer un .chn conserve son texte original. Le rappel et l’export des
+traitements excluent les faders, le gain, les envois et le routage. Un bloc à
+sidechain externe est signalé et exclu du rappel portable. « Original .chn »
+rend le fichier complet ; « .chn » exporte les traitements portables. Une paire
+stéréo propose un fichier par côté. Les kits peuvent réunir des presets de la
+bibliothèque ou personnels, avec choix des entrées et des destinations.
+L’adaptation de salle propose de remplacer une bande EQ de l’instrument par une
+atténuation à choisir à partir d’une mesure. Vérifier le résultat à l’écoute.
+
+2.3.17-dev.27 — Profils de salle et sélection par tranche dans les kits
+
+Dans Presets par piste, ouvrir « Adapter cette tranche à une salle ». Une mesure
+au micro ou une courbe importée peut être conservée avec le nom de la salle et
+la position d’écoute. Le profil enregistre les niveaux par tiers d’octave.
+Changer d’instrument conserve la mesure et permet de choisir une atténuation
+pour cette tranche. L’enregistrement et le chargement du profil sont locaux.
+Le menu propose l’export et l’import des profils au format JSON BandPilot.
+
+Dans « Kits de tranches », chaque entrée permet de sélectionner ses propres
+blocs avant la sauvegarde ou l’aperçu. Un kit de trois guitares réunit guitare
+acoustique, rythmique et solo avec des destinations modifiables.
+
+Les tranches personnelles se classent par instrument, élément et style. Les
+filtres suivent cet ordre. Les anciennes tranches restent accessibles par nom.
+
+2.3.17-dev.28 — Repérage du larsen par entrée
+
+Dans Console → Expert → EQ d’une entrée, afficher le RTA pendant la balance.
+Trois pics étroits et persistants peuvent être repérés et restent consultables
+30 secondes après la mesure. Une note tenue peut aussi apparaître. L’aperçu
+propose une bande à gain nul sur la même entrée, centrée sur le pic, à −2 dB
+avec Q 6. Une confirmation applique la correction. L’historique permet de la
+restaurer. Un EQ désactivé, une paire à EQ partagé, une atténuation déjà présente
+à proximité laissent la proposition à vérifier à l’écoute. Si les quatre bandes
+sont occupées, on peut désigner une cloche en accentuation et examiner son remplacement.
+
+2.3.17-dev.29 — Correction automatique du GEQ d’un retour depuis un micro
+
+Dans Console → Mixage → Expert → Canal → Égaliseur, afficher le RTA du micro.
+Ouvrir « Corriger le GEQ d’un retour depuis ce micro », choisir le bus et
+armer la correction pendant la balance sans musique. La destination affichée
+inclut les deux bus si leur GEQ est lié. Pendant 60 secondes, six bandes
+distinctes au maximum peuvent être atténuées une fois, de 2 dB maximum chacune.
+L’écran indique la fréquence repérée, la bande GEQ et les gains avant et après.
+Arrêter la correction permet de garder les coupes ou d’annuler toute la passe.
+La sauvegarde des seules bandes concernées reste dans l’historique des scènes.
+
+2.3.17-dev.30 — Bibliothèque de tranches et relevés de retours
+
+Scènes et presets → Presets par piste propose 61 fiches réparties entre 11 familles,
+dont 39 nouvelles prises. La recherche parcourt les familles, les sources et les
+variantes comme le slap ou le pizzicato. Huit variantes propres à certains instruments
+complètent les styles de départ. Les sept kits restent rappelables tranche par tranche.
+Chaque fiche présente la prise, le placement et les réglages à examiner en balance.
+Après une passe de correction du GEQ, un relevé nommé peut être conservé pour
+retrouver les pics confirmés par micro et par bus dans la bibliothèque de tranches.
+
+2.3.17-dev.31 — Gain en concert, scènes portables, X-Touch et micros HF
+
+Dans Console → Expert → Mélangeur → Gain compensé, activer la compensation
+pour la session. Les gestes sur le gain analogique ou le trim USB d’une entrée
+X-Air ou M-Air ajustent le fader, les envois avant fader et les seuils de dynamique
+actifs. Un gain partagé tient compte de toutes les entrées concernées. Les trajets
+incompatibles déclenchent un message. Le bandeau permet de désactiver le mode.
+Une reconnexion demande une nouvelle activation. La sauvegarde est dans Scènes.
+
+Dans Scènes et presets → Scènes portables, capturer une scène ou importer un
+fichier BandPilot. Entre X-Air, M-Air et X32, affecter les pistes, sélectionner
+les noms et couleurs, niveaux, mutes et panoramiques, ou EQ et coupe-bas.
+Examiner les différences avant le rappel. L’historique permet la restauration.
+
+Dans Console → Expert → MIDI, choisir X-Touch en mode Mackie Control, puis
+sélectionner les ports MIDI d’entrée et de sortie et activer la surface.
+La surface suit huit entrées par banque et le master. Ses écrans affichent
+les noms, ses vumètres suivent les entrées. Les faders, Mute et Select pilotent
+la console X-Air ou M-Air. Ce mode nécessite Web MIDI avec accès SysEx.
+
+Sur une entrée, ouvrir Micro sans fil, choisir le récepteur, son adresse IPv4
+et le canal utilisé. La tranche affiche la pile et le niveau HF en dBm.
+Shure ULX-D indique la pile sur cinq barres. Sennheiser EW-DX EM 2 avec SSCv1
+l’indique en pourcentage. Les affectations sont mémorisées pour la console.
+En cas de perte du récepteur, les mesures expirent.
+
+Validation locale du 30 novembre 2026. Les 404 tests moteur, 134 tests interface
+et 122 tests du moteur Android passent. Le paquet Mac a exécuté les quatre
+parcours en simulation, y compris la désactivation au changement de console.
+L’APK de développement contient le moteur et l’interface pour trois architectures.
+La validation sur console, surface physique et récepteurs reste à faire.
+
+DEV.32 — Instruments et balance guidée
+
+Dans Balance guidée → Instruments, les familles et les fiches portent les mêmes
+noms que dans Scènes et presets → Presets par piste. Les 67 fiches comprennent
+le hautbois, la harpe, la guitare douze cordes, la basse au médiator, la voix
+grave et le micro intérieur de grosse caisse. Les affectations gauche/droite
+des anciens groupes gardent leur panoramique.
+
+« Réglages fins de la tranche » ouvre le coupe-bas, les quatre bandes d’EQ,
+le compresseur et le gate. Choisir un style ou restaurer la fiche prépare le
+brouillon. Enregistrer un groupe ou un preset conserve ces choix. Prévisualiser
+puis confirmer applique les traitements. En reprenant la console actuelle,
+l’aperçu de la fiche porte uniquement sur les traitements de la tranche choisie.
+
+Le gain global permet de choisir les entrées exclues et les compensations
+(fader de façade, envois pré-fader, seuils de gate et de compression).
+Les scènes portables incluent les dynamiques à détection interne et le rappel
+sélectif des slots FX compatibles 1 à 4 entre X-Air, M-Air, X32 et M32.
+Sur X-Touch en mode MCU, Solo écoute la tranche, SEND règle les envois de
+l’entrée sélectionnée, PAN règle les panoramiques et F1 à F8 choisissent
+un bus disponible. Appuyer à nouveau sur la même touche revient en façade.
+Le suivi HF ajoute les Shure QLX-D et SLX-D, une alerte de pile faible et
+la découverte réseau des Sennheiser EW-DX EM 2 en SSCv1. La réception QLX-D
+est affichée sur l’échelle de l’appareil, de 0 à 115.
+
+La DEV.32 passe 410 tests moteur, 136 tests d’interface et 128 tests du moteur
+Android. Dans le paquet Mac Intel, une simulation vérifie la sauvegarde d’un
+coupe-bas à 91 Hz sur la harpe, le catalogue de la balance et les quatre
+fonctions concert. Les essais sur matériel physique restent à faire.

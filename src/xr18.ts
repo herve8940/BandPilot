@@ -1,10 +1,10 @@
-import {defaultFxParameters} from '../shared/fx-parameters.js';
+import {canEditFx,FX_SCHEMAS,type FxVector,defaultFxParameters} from '../shared/fx-parameters.js';
 import {DEFAULT_MIXER,identifyMixer,type MixerProfile,type MixerModelId} from '../shared/mixer-models.js';
-import {supportsMixerAddress,toMixerAddress,fromMixerAddress} from './mixer-capabilities.js';
+import {supportsMixerAddress,toMixerAddress,fromMixerAddress,x32Topology} from './mixer-capabilities.js';
 import {PARAMETERS,descriptor,validateWire,defaultWire,readbackTolerance,type Value} from "./parameters.js";
 
 /** Solo switches (X-AIR Edit /-stat/solosw/NN): not part of scenes, live control only. */
-const SOLO=/^\/-stat\/solosw\/(0[1-9]|1[0-6])$/;
+const SOLO=/^\/-stat\/solosw\/(0[1-9]|[12][0-9]|3[0-2])$/;
 /** Live control never touches 48 V or routing: those keep their confirmed preview flow. */
 export function liveAllowed(address:string){return SOLO.test(address)||(!!PARAMETERS[address]&&!address.endsWith('/phantom')&&!address.startsWith('/routing/')&&!/^\/fx\/[1-4]\/type$/.test(address));}
 /** /meters/1 order (40 values): ch1-16, aux L/R, fx return 1-4 L/R, bus 1-6, fx send 1-4, main L/R, monitor L/R. */
@@ -91,6 +91,7 @@ export class XR18 extends EventEmitter {
     return this.parameterState();
   }
   private validateWrite(address:string,value:Value){
+    if(this.profile.family==='x32'&&x32Topology(address))throw Error('Lecture seule');
     this.supported(address);
     const checked=validateWire(address,value);
     if(this.profile.family==='xair'&&typeof checked==='number'){
@@ -230,7 +231,7 @@ export class XR18 extends EventEmitter {
   private autoSync=true;
   /** Full pull of the console state, as X-AIR Edit does on "Mixer -> PC" synchronisation. */
   async syncLiveView(){
-    const addresses=[...this.parameterAddresses(),...Array.from({length:this.profile.family==='xair'?this.profile.channels:0},(_,i)=>`/-stat/solosw/${String(i+1).padStart(2,'0')}`)];
+    const addresses=[...this.parameterAddresses(),...Array.from({length:this.profile.channels},(_,i)=>`/-stat/solosw/${String(i+1).padStart(2,'0')}`)];
     if(this.mode==='simulation'){
       for(const a of addresses){if(this.parameterValues.has(a))continue;const v=PARAMETERS[a]?await this.readParameter(a):0;this.remember(a,v);}
       return {requested:addresses.length};
@@ -264,8 +265,8 @@ export class XR18 extends EventEmitter {
     });
     // XR18 remote update subscription; refresh every 8s (subscription nominally 10s).
     this.send("/xremote");
-    if(this.profile.family==='xair')this.send("/meters",["/meters/1",2]);
-    this.timer = setInterval(() => {this.send("/xremote");if(this.profile.family==='xair')this.send("/meters",["/meters/1",2]); this.send("/lr/mix/fader"); if(this.connected&&!this.isLive()){this.connected=false;this.emit("connection",{connected:false});}}, 8000);
+    this.send("/meters",["/meters/1",2]);
+    this.timer = setInterval(() => {this.send("/xremote");this.send("/meters",["/meters/1",2]); this.send("/lr/mix/fader"); if(this.connected&&!this.isLive()){this.connected=false;this.emit("connection",{connected:false});}}, 8000);
     // X AIR Edit can change channel labels without a reliable unsolicited OSC notification.
     // Poll only read-only metadata; never write or replay mixer settings.
     const metadataTimer=setInterval(() => {
@@ -314,6 +315,13 @@ export class XR18 extends EventEmitter {
     if(msg.address==="/meters/6"&&Buffer.isBuffer(msg.args[0])){
       // 39 gain-reduction values (dB, ≤ 0): 16 channel gates, 16 channel compressors, 6 bus compressors, Main.
       try{const v=decodeXAirMeterBlob(msg.args[0],39);this.emit('dynamics',{gate:v.slice(0,16),comp:v.slice(16,32),bus:v.slice(32,38),lr:v[38],at:Date.now()});}catch(e){this.emit('warning',String(e));}return;
+    }
+    if(this.profile.family==='x32'&&msg.address==='/meters/1'&&Buffer.isBuffer(msg.args[0])){
+      const blob=msg.args[0];if(blob.length!==388||blob.readInt32LE(0)!==96)return;
+      const channels=Array.from({length:32},(_,i)=>blob.readFloatLE(4+i*4));
+      if(channels.some(v=>!Number.isFinite(v)||v<0))return;
+      const db=channels.map(v=>v>0?Math.max(-128,20*Math.log10(v)):-128);
+      this.meters={channels:db,all:db,updatedAt:new Date().toISOString()};this.emit('meters',this.meterState());return;
     }
     if(this.profile.family==='xair'&&msg.address==="/meters/1"&&Buffer.isBuffer(msg.args[0])){
       const levels=decodeXAirMeterBlob(msg.args[0],METER_LAYOUT.count);
@@ -383,6 +391,9 @@ export class XR18 extends EventEmitter {
   }
   async query(address:string):Promise<OscMessage>{
     this.supported(address);
+    return this.queryAddress(address);
+  }
+  private async queryAddress(address:string):Promise<OscMessage>{
     if(this.mode!=="real"||!this.isLive())throw Error(`${this.profile.label} déconnectée`);
     return new Promise((resolve,reject)=>{
       const cleanup=()=>{clearTimeout(timer);this.off('osc-reply',done);this.off('transport-closed',closed);};
@@ -401,6 +412,45 @@ export class XR18 extends EventEmitter {
     if(!['XR18','MR18','X18'].includes(this.profile.id))throw Error('Scène native incompatible avec '+this.profile.label);
     if(process.env.XR18_EXPERIMENTAL_SCENES!=="true"||!this.writes||!this.isLive())throw Error('Rappel matériel expérimental désactivé ou XR18 déconnectée');
     for(const c of commands){if(!this.isLive())throw Error('Rappel interrompu : XR18 déconnectée, état potentiellement partiel');this.send(c.address,[c.type==='f'?oscFloat(c.value as number):c.value]);await new Promise(resolve=>setTimeout(resolve,5));}
+  }
+  async readPortableFx(slot:number):Promise<FxVector>{
+    if(this.profile.family==='xair')return this.readFx(slot);
+    if(!Number.isInteger(slot)||slot<1||slot>4)throw Error('Slot FX 1..4 requis');
+    if(this.mode==='simulation')return structuredClone(this.fxValues.get(slot)??{slot,algorithm:0,parameters:defaultFxParameters(0)});
+    const prefix='/fx/'+slot,connection=this.connectionId(),epoch=this.operationId();
+    const check=()=>{if(connection!==this.connectionId()||epoch!==this.operationId())throw Error('Connexion modifiée');};
+    const algorithm=(await this.queryAddress(prefix+'/type')).args[0];
+    const fields=typeof algorithm==='number'&&Number.isInteger(algorithm)?FX_SCHEMAS[algorithm]?.parameters:undefined;
+    if(!fields||typeof algorithm!=='number')throw Error('Algorithme FX incompatible.');
+    const parameters:FxVector['parameters']=[];
+    for(let i=0;i<fields.length;i+=6){
+      check();
+      const chunk=await Promise.all(fields.slice(i,i+6).map(async(field,j)=>{
+        const reply=await this.queryAddress(prefix+'/par/'+String(i+j+1).padStart(2,'0'));
+        const value=reply.args[0],type=field.scale==='enum'?'i':'f';
+        if(reply.tags!==type||typeof value!=='number')throw Error('Vecteur FX typé absent');
+        return {type,value} as FxVector['parameters'][number];
+      }));
+      parameters.push(...chunk);
+    }
+    check();if((await this.queryAddress(prefix+'/type')).args[0]!==algorithm)throw Error('État modifié : prévisualiser à nouveau');
+    const result={slot,algorithm,parameters};if(!canEditFx(result))throw Error('Algorithme FX incompatible.');return result;
+  }
+  async applyPortableFx(f:FxVector){
+    if(this.profile.family==='xair')return this.applyFx(f);
+    if(!Number.isInteger(f.slot)||f.slot<1||f.slot>4||!canEditFx(f))throw Error('Algorithme FX incompatible.');
+    if(this.mode==='simulation'){this.fxValues.set(f.slot,structuredClone(f));return;}
+    const connection=this.connectionId(),epoch=this.operationId(),prefix='/fx/'+f.slot;
+    const check=()=>{if(!this.writes||!this.isLive()||connection!==this.connectionId()||epoch!==this.operationId())throw Error('FX interrompu');};
+    check();
+    if((await this.queryAddress(prefix+'/type')).args[0]!==f.algorithm){
+      check();this.send(prefix+'/type',[f.algorithm]);await new Promise(r=>setTimeout(r,80));
+    }
+    check();if((await this.queryAddress(prefix+'/type')).args[0]!==f.algorithm)throw Error('Algorithme FX incompatible.');
+    for(const [i,p] of f.parameters.entries()){
+      check();this.send(prefix+'/par/'+String(i+1).padStart(2,'0'),[p.type==='f'?oscFloat(p.value):p.value]);await new Promise(r=>setTimeout(r,4));
+    }
+    check();
   }
   async readFx(slot:number){
     if(this.profile.family!=='xair')throw Error('Processeurs FX X32 : adaptateur distinct requis');

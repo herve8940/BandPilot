@@ -114,6 +114,8 @@ test('offline checks report an error, and smoke/source runs never contact GitHub
  const f=await fixture();try{
   const offline=createUpdates({...f.options,fetcher:async()=>{throw Error('offline');}});try{assert.equal((await offline.check()).updateError,true);}finally{offline.dispose();}
   const smoke=createUpdates({...f.options,smoke:true});try{await smoke.check();assert.equal(f.counts().checks,0);}finally{smoke.dispose();}
+  const development=createUpdates({...f.options,channel:'local-dev'});
+  try{await development.check(true);await development.download();assert.equal(development.snapshot().available,false);assert.equal(f.counts().checks,0);}finally{development.dispose();}
   f.app.isPackaged=false;const source=createUpdates(f.options);try{await source.check();assert.equal(f.counts().checks,0);}finally{source.dispose();}
  }finally{await f.close();}
 });
