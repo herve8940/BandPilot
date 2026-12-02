@@ -107,18 +107,47 @@ return function(H, r, helpers)
   local function isRecordTrack(tr)
     return not pass(tr) and (get(tr,"I_RECARM")==1 or trackString(tr,inputKey)=="1" or trackString(tr,"P_NAME"):match("^[Rr][Ee][Cc][ %-%_]"))
   end
-  local guideNames={
-    ["métronome"]=true,metronome=true,metronom=true,metronomo=true,["metrónomo"]=true,click=true,["click track"]=true,
+  local clicks = { ["métronome"]=true,metronome=true,metronom=true,metronomo=true,["metrónomo"]=true,click=true,["click track"]=true }
+  local announcements = {
+    cues=true,["annonce de départ"]=true,["annonce de depart"]=true,
     ["appels de régions"]=true,["appels de sections"]=true,["appels de section"]=true,
-    ["décompte"]=true,["décompte de départ"]=true,["décompte des régions"]=true,["décomptes"]=true,
-    ["count-in"]=true,["count in"]=true,countdown=true,["region count-in"]=true,["section count-in"]=true,
-    ["compte à rebours"]=true,["cuenta atrás"]=true,["conteggio iniziale"]=true,["einzähler"]=true,
     ["section calls"]=true,["section cues"]=true,["region calls"]=true,["region cues"]=true,
     ["annunci di sezione"]=true,["avisos de sección"]=true,abschnittsansagen=true,
   }
-  local function isGuide(tr)
+  local countIns={
+    ["décompte"]=true,["décompte de départ"]=true,["décompte des régions"]=true,["décomptes"]=true,
+    ["count-in"]=true,["count in"]=true,countdown=true,["region count-in"]=true,["section count-in"]=true,
+    ["compte à rebours"]=true,["cuenta atrás"]=true,["conteggio iniziale"]=true,["einzähler"]=true,
+  }
+  local function guideKind(tr)
+    if pass(tr) then return nil end
     local name=trackString(tr,"P_NAME"):gsub("É","é"):gsub("Ó","ó"):lower():match("^%s*(.-)%s*$")
-    return guideNames[name] and not pass(tr)
+    if clicks[name] then return "click" end
+    if announcements[name] then return "announcements" end
+    if countIns[name] then return "countIn" end
+  end
+  local function isGuide(tr) return guideKind(tr)~=nil end
+  -- Check media, not just track names. The preflight does not change solo, playback, focus or routing.
+  local function hasGuideMedia(tr)
+    local owner=tr
+    while owner do
+      if get(owner,"B_MUTE")~=0 or get(owner,"D_VOL")<=0 then return false end
+      owner=r.GetParentTrack(owner)
+    end
+    for i=0,r.CountTrackMediaItems(tr)-1 do
+      local item=r.GetTrackMediaItem(tr,i)
+      if r.GetMediaItemInfo_Value(item,"D_LENGTH")>0 and r.GetMediaItemInfo_Value(item,"B_MUTE")==0 then
+        local take=r.GetActiveTake(item)
+        if take then
+          local source=r.GetMediaItemTake_Source(take)
+          if source and r.GetMediaSourceLength(source)>0 then
+            local file=r.GetMediaSourceFileName(source,"")
+            if r.TakeIsMIDI(take) or (file~="" and r.file_exists(file)) then return true end
+          end
+        end
+      end
+    end
+    return false
   end
   local function details(tab)
     local p, list = tab.p, tracks(tab.p)
@@ -550,6 +579,19 @@ return function(H, r, helpers)
     return {project=tab.id,path=tab.path or "",title=tab.title,position=pos,section=name,
       cue=(playing&1)~=0 and sectionCue(p,pos,left,right,looping,lastMarker,region) or nil,playing=(playing&1)~=0,
       rate=r.Master_GetPlayRate(p),loop=looping,loopStart=looping and left or nil,loopEnd=looping and right or nil}
+  end
+  function H.rehearsal_preflight()
+    local out={}
+    for _,tab in ipairs(tabList()) do
+      local found={id=tab.id,title=tab.title,number=tab.number,saved=tab.saved,path=tab.path or "",click=false,announcements=false}
+      for _,tr in ipairs(tracks(tab.p)) do
+        local kind=guideKind(tr)
+        if kind and kind~="countIn" and not found[kind] and hasGuideMedia(tr) then found[kind]=true end
+        if found.click and found.announcements then break end
+      end
+      out[#out+1]=found
+    end
+    return {tabs=out}
   end
   function H.rehearsal_state(a) return snapshot(tabList(),a.project,a.detail==true,a.known,a.files==true) end
   function H.rehearsal_command(a)

@@ -67,7 +67,8 @@ test('the designated musician uses the existing monitor QR and role changes take
  await writeFile(join(folder,'bandstudio-project.json'),JSON.stringify({exportPreroll:1,chords:[{start:1,end:2,text:'C'}]}));
  await writeFile(join(dir,'Test.bandstudio','project.json'),JSON.stringify({lyrics:[{start:1,end:2,text:'fixture'}]}));
  const calls:unknown[]=[];
- const bridge={alive:()=>true,supportsRehearsal:()=>true,call:async(command:string,args:object)=>{
+ let bridgeAlive=true;
+ const bridge={alive:()=>bridgeAlive,supportsRehearsal:()=>true,call:async(command:string,args:object)=>{
   if(command==='rehearsal_sheet_clock')return {project,title:'Fixture',position:2,playing:true,loop:false,rate:1,sampledAt:Date.now(),path:file};
   calls.push({command,args});return {tabs:[{id:project,title:'Fixture',number:1,saved:true,current:true}],transport:'idle'};
  }} as Pick<ReaperBridge,'alive'|'supportsRehearsal'|'call'>;
@@ -91,6 +92,7 @@ test('the designated musician uses the existing monitor QR and role changes take
    ws!.on('message',read);
   });
   assert.equal((await receive('snapshot')).rehearsal,false);
+  const pong=receive('pong');ws.send(JSON.stringify({type:'ping'}));await pong;
   const granted=receive('rehearsal-role');ears.assignManager(first.id);
   assert.equal((await granted).enabled,true);
   assert.equal(ears.list().find(s=>s.id===first.id)?.token,first.token);
@@ -110,6 +112,15 @@ test('the designated musician uses the existing monitor QR and role changes take
   const readSheet=async(token:string,query='')=>(await fetch(sheet(token)+query)).json();
   const postSheet=(token:string,body:unknown)=>fetch(sheet(token),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const initial=await readSheet(other.token,'?preview=1'),candidate=await readSheet(first.token,'?preview=1');
+  bridgeAlive=false;
+  const offlineSheet=await fetch(sheet(other.token));
+  assert.equal(offlineSheet.status,200);
+  assert.equal(offlineSheet.headers.get('X-BandPilot-REAPER'),'unavailable');
+  assert.equal(await offlineSheet.json(),null);
+  bridgeAlive=true;
+  const resumedSheet=await fetch(sheet(other.token));
+  assert.equal(resumedSheet.headers.get('X-BandPilot-REAPER'),null);
+  assert.equal((await resumedSheet.json()).title,'Fixture');
   assert.equal(initial.sheet.chords[0].start,2);assert.equal(initial.sheet.lyrics.length,0);assert.equal(initial.path,undefined);
   assert.equal((await readSheet(other.token,'?known='+initial.revision)).sheet,undefined);
   assert.equal(candidate.preview,true);assert.equal(candidate.sheet.lyrics.length,1);

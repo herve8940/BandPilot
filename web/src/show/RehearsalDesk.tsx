@@ -6,6 +6,7 @@ import {tx,getLocale} from '../i18n';
 import {deskApi,deskCommand,deskState,type DeskStatus} from './rehearsal-api';
 import {call,clock,sectionName} from './api';
 import {Player} from './Player';
+import {RehearsalPreflightPanel} from './RehearsalPreflight';
 import './rehearsal-desk.css';
 
 const markerLabel=(m:RehearsalMarker)=>clock(m.pos)+' · '+(m.name||tx('Repère'))+(m.ending?' · '+tx('Fin'):'');
@@ -48,7 +49,7 @@ function GuideFader({track,disabled,apply}:{track:GuideTrack;disabled:boolean;ap
  </label>;
 }
 
-export function RehearsalDesk({token,visible=true,requestedSong=""}:{token?:string;visible?:boolean;requestedSong?:string}){
+export function RehearsalDesk({token,visible=true,requestedSong="",requestedProjectId}:{token?:string;visible?:boolean;requestedSong?:string;requestedProjectId?:string}){
  const phone=token!==undefined;
  const [requestDismissed,setRequestDismissed]=useState(false);
  const [query,setQuery]=useState(''),[state,setState]=useState<DeskStatus|null>(null),[error,setError]=useState(''),[network,setNetwork]=useState('');
@@ -130,7 +131,7 @@ export function RehearsalDesk({token,visible=true,requestedSong=""}:{token?:stri
   <button type="button" aria-label={tx('Morceau suivant')} disabled={!canPick||!state||index>=state.tabs.length-1} onClick={()=>step(1)}><ChevronRight/></button>
  </div>;
  const normalizeTitle=(title:string)=>title.normalize('NFC').trim().toLowerCase();
- const matchingTabs=requestedSong ? state?.tabs.filter(t=>normalizeTitle(t.title)===normalizeTitle(requestedSong))??[] : [];
+ const matchingTabs=requestedSong ? state?.tabs.filter(t=>requestedProjectId?t.id===requestedProjectId:normalizeTitle(t.title)===normalizeTitle(requestedSong))??[] : [];
  const notices=<>
   {requestedSong&&!requestDismissed&&<div className="regie-song-request" role="status">
    <div><small>{tx("Depuis le répertoire")}</small><strong>{requestedSong}</strong></div>
@@ -184,6 +185,7 @@ export function RehearsalDesk({token,visible=true,requestedSong=""}:{token?:stri
  </section>;
  return <>
   {notices}{bridge}
+  <RehearsalPreflightPanel/>
   {state?.bridge==='ready'&&(active&&tab?<SongControls key={active.id} project={active} title={songName(tab)} saved={tab.saved} state={state} configured={configured} inputError={inputError}
    phone={false} disabled={disabled} command={command} songList={list}/>:<div className="sh-grid">{list}</div>)}
  </>;

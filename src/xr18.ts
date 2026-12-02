@@ -1,3 +1,4 @@
+import {x32ConfirmedRoute} from '../shared/x32-routing.js';
 import {defaultFxParameters} from '../shared/fx-parameters.js';
 import {DEFAULT_MIXER,identifyMixer,type MixerProfile,type MixerModelId} from '../shared/mixer-models.js';
 import {supportsMixerAddress,toMixerAddress,fromMixerAddress} from './mixer-capabilities.js';
@@ -201,7 +202,7 @@ export class XR18 extends EventEmitter {
    * the quantized value actually stored by the XR18.
    */
   liveSet(address:string,value:number|string){
-    if(!liveAllowed(address))throw Error('Paramètre non autorisé en contrôle direct : '+address);
+    if(!liveAllowed(address)||(this.profile.family==='x32'&&x32ConfirmedRoute(address)))throw Error('Paramètre non autorisé en contrôle direct : '+address);
     this.supported(address);
     this.guardMain(address,value);
     const checked:Value=SOLO.test(address)?(value===1||value===0?value:(()=>{throw Error('Solo 0 ou 1');})()):this.validateWrite(address,value);
@@ -264,8 +265,8 @@ export class XR18 extends EventEmitter {
     });
     // XR18 remote update subscription; refresh every 8s (subscription nominally 10s).
     this.send("/xremote");
-    if(this.profile.family==='xair')this.send("/meters",["/meters/1",2]);
-    this.timer = setInterval(() => {this.send("/xremote");if(this.profile.family==='xair')this.send("/meters",["/meters/1",2]); this.send("/lr/mix/fader"); if(this.connected&&!this.isLive()){this.connected=false;this.emit("connection",{connected:false});}}, 8000);
+    if(this.profile.family==='xair'||process.env.BANDPILOT_ANDROID!=='1')this.send("/meters",["/meters/1",2]);
+    this.timer = setInterval(() => {this.send("/xremote");if(this.profile.family==='xair'||process.env.BANDPILOT_ANDROID!=='1')this.send("/meters",["/meters/1",2]); this.send("/lr/mix/fader"); if(this.connected&&!this.isLive()){this.connected=false;this.emit("connection",{connected:false});}}, 8000);
     // X AIR Edit can change channel labels without a reliable unsolicited OSC notification.
     // Poll only read-only metadata; never write or replay mixer settings.
     const metadataTimer=setInterval(() => {
@@ -314,6 +315,13 @@ export class XR18 extends EventEmitter {
     if(msg.address==="/meters/6"&&Buffer.isBuffer(msg.args[0])){
       // 39 gain-reduction values (dB, ≤ 0): 16 channel gates, 16 channel compressors, 6 bus compressors, Main.
       try{const v=decodeXAirMeterBlob(msg.args[0],39);this.emit('dynamics',{gate:v.slice(0,16),comp:v.slice(16,32),bus:v.slice(32,38),lr:v[38],at:Date.now()});}catch(e){this.emit('warning',String(e));}return;
+    }
+    if(this.profile.family==='x32'&&process.env.BANDPILOT_ANDROID!=='1'&&msg.address==='/meters/1'&&Buffer.isBuffer(msg.args[0])){
+      const blob=msg.args[0];if(blob.length!==388||blob.readInt32LE(0)!==96)return;
+      const channels=Array.from({length:32},(_,i)=>blob.readFloatLE(4+i*4));
+      if(channels.some(v=>!Number.isFinite(v)||v<0))return;
+      const db=channels.map(v=>v>0?Math.max(-128,20*Math.log10(v)):-128);
+      this.meters={channels:db,all:db,updatedAt:new Date().toISOString()};this.emit('meters',this.meterState());return;
     }
     if(this.profile.family==='xair'&&msg.address==="/meters/1"&&Buffer.isBuffer(msg.args[0])){
       const levels=decodeXAirMeterBlob(msg.args[0],METER_LAYOUT.count);

@@ -137,6 +137,12 @@ export default function App() {
   const [channels, setChannels] = useState<Channel[]>(INITIAL);
   const [mainState,setMainState]=useState<Channel>({channel:0,fader:.5,on:true,updatedAt:null});
   const [status, setStatus] = useState<Status>({ mode:"simulation", connected:false, writesEnabled:false });
+  const firstProfile=useRef(false);
+  useEffect(()=>{
+    if(firstProfile.current||!status.profile)return;
+    firstProfile.current=true;
+    if(!isAndroid&&status.profile.family==='x32')setPage(current=>current==='coach'?'console':current);
+  },[status.profile]);
   const [socketOk, setSocketOk] = useState(false);
   const [coachMeters] = useState(createCoachMeterFeed);
   const [entryStrip,setEntryStrip]=useState<string>();
@@ -225,8 +231,9 @@ export default function App() {
   const toggleRail = () => { const next = railCompact ? "full" : "compact"; setRailPrefState(next); try { localStorage.setItem("xr18-rail", next); } catch { /* per-viewer convenience */ } };
   const [sceneName, setSceneName] = useState("");
   const [requestedSong,setRequestedSong]=useState("");
+  const [requestedProjectId,setRequestedProjectId]=useState<string>();
   const [songFormOpen,setSongFormOpen]=useState<boolean|null>(null);
-  useEffect(()=>{if(page!=="rehearse")setRequestedSong("");},[page]);
+  useEffect(()=>{if(page!=="rehearse"){setRequestedSong("");setRequestedProjectId(undefined);}},[page]);
   const [songSearch,setSongSearch]=useState("");
   const [showProjects,setShowProjects]=useState(false);
   const openSetlist=(projects=false)=>{setShowProjects(projects);setPage("setlists");};
@@ -428,7 +435,7 @@ export default function App() {
     try{await api("/api/rehearsals","POST",{title:rehearsalTitle.trim(),startsAt:new Date(rehearsalDate).toISOString(),notes:store.notes});setRehearsalTitle("");await refreshLibrary();setNotice("Répétition enregistrée.");}
     catch(e){setNotice((e as Error).message);}
   }
-  const rehearseSong=(title:string)=>{setRequestedSong(title);setPage("rehearse");};
+  const rehearseSong=(title:string,projectId?:string)=>{setRequestedSong(title);setRequestedProjectId(projectId);setPage("rehearse");};
   const locale = getLocale();
   const filteredSongs = useMemo(() => {
     const query = songSearch.trim().toLocaleLowerCase(locale);
@@ -514,7 +521,7 @@ export default function App() {
       {(page==="setlists"||page==="concert")&&sheetSong&&<SongPdfDialog key={sheetSong.id} song={sheetSong} editable={page==="setlists"&&draftReady} onClose={()=>setSheetSongId(null)} onChange={attached=>setStore(current=>({...current,songs:current.songs.map(s=>s.id===sheetSong.id?{...s,hasPdf:attached}:s)}))}/>}
       {blankPlan && <PlanDialog plan={blankPlan} busy={blankBusy} canApply={canWrite} mode={isSim ? "simulation" : "real"} onClose={() => setBlankPlan(null)} onApply={() => void applyBlank()}/>}
       {notice && <div className="studio-alert" role="alert"><CircleAlert size={16}/><span>{tx(notice)}</span><button onClick={()=>setNotice("")}>{tx("Fermer")}</button></div>}
-      {unsupportedX32 ? <section className="model-blocked"><h2>{tx(model.label)}{tx(" · adaptation en cours")}</h2><p>{tx("Le mélangeur 32 canaux, 16 bus, 8 DCA et 6 matrices est disponible. Les fonctions guidées, scènes complètes et retours sur téléphone nécessitent encore leur adaptateur X32.")}</p><button onClick={()=>setPage("console")}>{tx("Ouvrir le mélangeur ")}{tx(model.label)}</button></section> : page==="console"&&model.family==="x32" ? <div className="studio-work"><X32Console canWrite={canWrite} simulation={isSim}/></div> : page==="rehearse" ? <Rehearse onSetlist={()=>openSetlist(true)} requestedSong={requestedSong} onExpert={ch=>{setSelected(ch);localStorage.setItem("xr18-expert-view","channel");setPage("console");setTab("mixer");setConsoleMode("expert");}}/> : page==="concert" ? <Concert entries={setlist} onSetlist={()=>openSetlist()} onSheet={setSheetSongId}/> : (page==="coach"||page==="rider") ? <SoundCoach key={JSON.stringify([page,balanceHome,status.mode,status.model,status.host,status.port])} riderOnly={page==="rider"} onWorkshop={isAndroid?undefined:()=>{sessionStorage.setItem("bandpilot-workshop-view","true");setPage("rehearse");}} status={status} online={socketOk} meters={coachMeters} onConnect={openConnection} onMonitors={()=>{setPhonesRequested(true);setPage("ears");}} onExpert={(ch,view,strip)=>{setEntryStrip(strip);if(ch)setSelected(ch);try{localStorage.setItem("xr18-expert-view",view??"channel");}catch{}setPage("console");setTab("mixer");setConsoleMode("expert");}}/> : page==="console" ? consoleMode==="simple" ? <div className="content"><SimpleMixer simulation={isSim} canWrite={canWrite} onExpert={(ch,id)=>{setEntryStrip(id);if(ch)setSelected(ch);try{localStorage.setItem("xr18-expert-view","channel");}catch{}setTab("mixer");setConsoleMode("expert");}}/></div> : <>
+      {unsupportedX32 ? <section className="model-blocked"><h2>{tx(model.label)}{tx(" · adaptation en cours")}</h2><p>{tx("Le mélangeur 32 canaux, 16 bus, 8 DCA et 6 matrices est disponible. Les fonctions guidées, scènes complètes et retours sur téléphone nécessitent encore leur adaptateur X32.")}</p><button onClick={()=>setPage("console")}>{tx("Ouvrir le mélangeur ")}{tx(model.label)}</button></section> : page==="console"&&model.family==="x32" ? <div className="studio-work"><X32Console canWrite={canWrite&&(isAndroid||isSim||status.connected)} simulation={isSim}/></div> : page==="rehearse" ? <Rehearse onSetlist={()=>openSetlist(true)} requestedSong={requestedSong} requestedProjectId={requestedProjectId} onExpert={ch=>{setSelected(ch);localStorage.setItem("xr18-expert-view","channel");setPage("console");setTab("mixer");setConsoleMode("expert");}}/> : page==="concert" ? <Concert entries={setlist} onSetlist={()=>openSetlist()} onSheet={setSheetSongId}/> : (page==="coach"||page==="rider") ? <SoundCoach key={JSON.stringify([page,balanceHome,status.mode,status.model,status.host,status.port])} riderOnly={page==="rider"} onWorkshop={isAndroid?undefined:()=>{sessionStorage.setItem("bandpilot-workshop-view","true");setPage("rehearse");}} status={status} online={socketOk} meters={coachMeters} onConnect={openConnection} onMonitors={()=>{setPhonesRequested(true);setPage("ears");}} onExpert={(ch,view,strip)=>{setEntryStrip(strip);if(ch)setSelected(ch);try{localStorage.setItem("xr18-expert-view",view??"channel");}catch{}setPage("console");setTab("mixer");setConsoleMode("expert");}}/> : page==="console" ? consoleMode==="simple" ? <div className="content"><SimpleMixer simulation={isSim} canWrite={canWrite} onExpert={(ch,id)=>{setEntryStrip(id);if(ch)setSelected(ch);try{localStorage.setItem("xr18-expert-view","channel");}catch{}setTab("mixer");setConsoleMode("expert");}}/></div> : <>
 
         <div className="studio-work">
           {model.usbChannels===0&&<p className="model-note">{tx(model.label)} : {tx(model.channels)}{tx(" entrées, ")}{tx(model.micPreamps)}{tx(" préamplis micro et ")}{tx(model.monitorOutputs)}{tx(" sorties Aux physiques. Enregistrement USB stéréo sur clé ; pas d’interface USB multipiste vers l’ordinateur.")}</p>}
@@ -536,7 +543,7 @@ export default function App() {
            if(setlistRef.current.length+ids.length>100)throw Error(tx("La setlist accepte jusqu’à 100 morceaux."));
            setStore(old=>({...old,songs,setlist:[...old.setlist,...ids]}));
           }}/>}
-          <ActiveSetlist entries={setlist} move={moveSong} remove={index=>setStore(old=>({...old,setlist:old.setlist.filter((_,i)=>i!==index)}))} rehearse={isAndroid?undefined:rehearseSong}/>
+          <ActiveSetlist checkProjects={!isAndroid&&draftReady} entries={setlist} move={moveSong} remove={index=>setStore(old=>({...old,setlist:old.setlist.filter((_,i)=>i!==index)}))} rehearse={isAndroid?undefined:rehearseSong}/>
           {setlist.length>0&&<button type="button" className="xs2-btn concert-open" onClick={()=>setPage("concert")}><Music2 size={16}/>{tx('Ouvrir le concert')}</button>}
           <details className="setlist-storage"><summary>{tx("Setlists enregistrées")}</summary>
           <div className="rehearsal-form"><input maxLength={200} aria-label={tx("Nom de la setlist")} placeholder={tx("Nom de la setlist")} value={setlistName} onChange={e=>setSetlistName(e.target.value)}/><button disabled={!setlistName.trim()||!setlist.length} onClick={()=>void saveSetlist()}><Save size={15}/>{tx(" Sauvegarder")}</button></div><div className="song-list">{savedSetlists.map(s=><div key={s.id}><div><b>{s.name}</b><small>{tx(s.songIds.length)}{tx(" morceaux")}</small></div><button onClick={()=>setStore(old=>({...old,setlist:s.songIds}))}>{tx("Charger")}</button><button title={tx("Supprimer")} onClick={async()=>{if(!window.confirm("Supprimer la setlist enregistrée ?"))return;try{await api("/api/setlists/"+s.id,"DELETE");await refreshLibrary();}catch(e){setNotice((e as Error).message);}}}><Trash2 size={15}/></button></div>)}</div></details>

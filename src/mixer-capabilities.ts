@@ -1,4 +1,5 @@
-import {AIR_PARAMETER_ADDRESSES} from './parameters.js';
+import {x32ConfirmedRoute} from '../shared/x32-routing.js';
+import {AIR_PARAMETER_ADDRESSES,PARAMETERS} from './parameters.js';
 import type {MixerProfile} from '../shared/mixer-models.js';
 /** Explicit surface for each protocol. No X-Air routing/FX vector is sent to an X32. */
 export function supportsMixerAddress(p:MixerProfile,a:string):boolean {
@@ -17,6 +18,7 @@ export function supportsMixerAddress(p:MixerProfile,a:string):boolean {
   }
   return AIR_PARAMETER_ADDRESSES.has(a)||/^\/-stat\/solosw\/(0[1-9]|1[0-6])$/.test(a)||/^\/-stat\/rta\/(source|pos)$/.test(a)||/^\/fx\/[1-4]\/par$/.test(a)||a.startsWith('/-prefs/');
  }
+ if(x32ConfirmedRoute(a))return Object.hasOwn(PARAMETERS,a);
  if(head||a.startsWith('/routing/')||a.startsWith('/config/')||a.startsWith('/fx/')||a.startsWith('/rtn/')||a.startsWith('/fxsend/')||a.startsWith('/-stat/'))return false;
  const config=/^config\/(name|color)$/;
  const mix=/^mix\/(fader|on|pan|lr)$/;
@@ -26,14 +28,14 @@ export function supportsMixerAddress(p:MixerProfile,a:string):boolean {
  if(ch)return config.test(ch[2]!)||mix.test(ch[2]!)||/^mix\/(0[1-9]|1[0-6])\/(level|on|pan)$/.test(ch[2]!)||eq.test(ch[2]!)||gate.test(ch[2]!)||comp.test(ch[2]!)||/^preamp\/(hpon|hpf)$/.test(ch[2]!);
  if(bus)return config.test(bus[2]!)||mix.test(bus[2]!)||eq.test(bus[2]!)||comp.test(bus[2]!);
  if(dca)return /^(fader|on|config\/(name|color))$/.test(dca[2]!);
- if(a.startsWith('/lr/'))return mix.test(a.slice(4))||eq.test(a.slice(4))||comp.test(a.slice(4));
+ if(a.startsWith('/lr/'))return (/^mix\/(fader|on|pan)$/.test(a.slice(4)))||eq.test(a.slice(4))||comp.test(a.slice(4));
  return /^\/(mtx\/0[1-6]|main\/m)\/mix\/(fader|on)$/.test(a);
 }
 export function toMixerAddress(p:MixerProfile,a:string){
  if(p.family!=='x32')return a;
- return a.replace(/^\/lr\//,'/main/st/').replace(/^\/bus\/(\d+)\//,(_,n)=>`/bus/${String(n).padStart(2,'0')}/`).replace(/^(\/ch\/\d\d\/mix)\/lr$/,'$1/st');
+ return a.replace(/^\/lr\//,'/main/st/').replace(/^\/bus\/(\d+)\//,(_,n)=>`/bus/${String(n).padStart(2,'0')}/`).replace(/^(\/(?:ch|bus)\/\d\d\/mix)\/lr$/,'$1/st');
 }
 export function fromMixerAddress(p:MixerProfile,a:string){
  if(p.family!=='x32')return a;
- return a.replace(/^\/main\/st\//,'/lr/').replace(/^\/bus\/0?(\d+)\//,(_,n)=>`/bus/${Number(n)}/`).replace(/^(\/ch\/\d\d\/mix)\/st$/,'$1/lr');
+ return a.replace(/^\/main\/st\//,'/lr/').replace(/^(\/(?:ch|bus)\/\d\d\/mix)\/st$/,'$1/lr').replace(/^\/bus\/0?(\d+)\//,(_,n)=>`/bus/${Number(n)}/`);
 }

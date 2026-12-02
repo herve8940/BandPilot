@@ -296,6 +296,8 @@ html .studio.app2.regie .prepare-library .setlist-pick {
  display:grid;grid-template-columns:var(--track-gutter) minmax(0,1fr) auto;gap:0;
  padding:10px 12px 10px 0;white-space:normal;
 }
+html .regie .setlist-pick .setlist-track-title {display:grid;min-width:0;gap:3px}
+html .regie .setlist-pick .setlist-track-title span {font-size:.77rem;overflow-wrap:anywhere;opacity:.85}
 html .regie .setlist-pick .regie-track-number {justify-self:center}
 html .regie .setlist-pick small {margin:0 0 0 8px;white-space:nowrap}
 html .regie .prepare-library .setlist-inspector {padding-inline-start:calc(var(--track-gutter) + 1px)}

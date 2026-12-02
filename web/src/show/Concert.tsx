@@ -4,11 +4,12 @@ import {tx} from '../i18n';
 import {isAndroid} from '../platform';
 import {useStandView} from './StandView';
 import {ConcertAudio} from './ConcertAudio';
+import {ConcertCheckPanel} from './ConcertCheck';
 import '../expert/expert.css';
 import './show.css';
 import './concert.css';
 
-export type ConcertSong={id:string;title:string;artist:string;bpm:number|null;hasPdf?:boolean;projectId?:string;fileKey?:string};
+export type ConcertSong={id:string;title:string;artist:string;bpm:number|null;hasPdf?:boolean;projectId?:string;fileKey?:string;projectFolder?:string};
 type Entry={song:ConcertSong;index:number};
 type Cursor={order:string;id:string;occurrence:number;phase:'ready'|'live'|'done'};
 const storageKey='bandpilot-concert-cursor';
@@ -40,6 +41,7 @@ export function Concert({entries,onSetlist,onSheet}:{entries:Entry[];onSetlist:(
  return <section className={'xs2 sh sh-concert'+(stand.active?' stand-view':'')} aria-label={tx('Concert')}>
   <div className="sh-head"><ListMusic size={18}/><b>{tx('Setlist active')}</b><div className="xs2-spacer"/>
    {song&&<button type="button" className="xs2-btn" disabled={locked} onClick={onSetlist}>{tx('Ouvrir la setlist')}</button>}{stand.button}</div>
+  <ConcertCheckPanel entries={entries} hidden={isAndroid||stand.active}/>
   {!song?<div className="xs2-card concert-empty"><ListMusic size={30}/><h2>{tx('Prépare ta setlist')}</h2><p>{tx('Dans Setlist, ajoute les morceaux ouverts dans Répéter et choisis leur ordre de passage.')}</p>
    <button type="button" className="xs2-btn primary" onClick={onSetlist}>{tx('Ouvrir la setlist')}</button></div>:
    <div className="sh-show concert-desk"><main>

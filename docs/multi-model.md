@@ -10,17 +10,17 @@ BandPilot 3.0.4 adapte ses commandes au modèle détecté. Le tableau précise l
 | Midas MR18 | Même famille de protocole, identité Midas conservée | Identités et profils testés par simulateurs ; validation matérielle à faire. |
 | Behringer XR12 / Midas MR12 | 12 entrées physiques affichées, 4 préamplis micro, 2 sorties Aux physiques ; enregistreur stéréo sur clé, pas d’interface USB multipiste PC | Profils, limites et garde-fous ajoutés. MR12 inspectée en simulation. Vérification sur appareil réel indispensable, notamment gains des entrées ligne, routage et banques de mesures. |
 | Behringer XR16 | 16 entrées, 8 préamplis micro, 6 bus internes, Main L/R, casque stéréo, 4 sorties Aux physiques, 4 FX et USB stéréo sur clé | Profil partagé sur ordinateur et Android. Détection OSC et contrôle testés avec une console simulée. Essai sur XR16 physique à réaliser. |
-| Behringer X32, Rack, Compact, Producer, Core | 32 canaux, 16 bus, 8 DCA, 6 matrices, Main stéréo et mono ; port OSC 10023 | **Adaptateur partiel en validation.** Mélangeur de base, EQ, commandes principales de dynamique et envois des canaux aux 16 bus. Protocoles testés sur faux équipement local. |
+| Behringer X32, Rack, Compact, Producer, Core et Midas M32, M32R, M32C | 32 canaux, 16 bus, 8 DCA, 6 matrices, Main stéréo et mono ; port OSC 10023 | **Adaptateur partiel en validation.** Mélangeur de base, EQ, commandes principales de dynamique et envois des canaux aux 16 bus. Protocoles testés sur faux équipement local. |
 
 Les six bus internes de la petite famille X-Air ne signifient pas six prises de retour : XR12/MR12 disposent de deux sorties Aux physiques et XR16 en possède quatre. Les retours guidés et QR sont bornés à ces sorties. La rangée Aux de l’interface est distincte des douze entrées physiques.
 
 ## X32 : fonctions encore à adapter
 
 - Préamplis et affectation des sources (prises locales, stageboxes AES50, gains partagés, trim et 48 V).
-- Routage complet, affectation des sorties et envois des bus vers les matrices.
+- Routage physique et affectation des sorties. Sur ordinateur, les canaux et les bus peuvent être affectés aux Main stéréo et mono, et les 16 bus et les deux Main peuvent alimenter les six matrices. Ces envois demandent confirmation et lecture de retour.
 - Aux/retours FX, huit processeurs FX et leurs paramètres spécifiques.
 - Scènes complètes et synchronisation Table↔PC ; aucun fichier X-Air n’est envoyé comme scène X32.
-- Décodage des vumètres, spectre et réduction de gain X32.
+- Spectre, réduction de gain et mesures des sorties. Les niveaux des 32 entrées sont affichés sur ordinateur lorsqu’une mesure native est reçue ; aucune mesure de bus ou de matrice n’est simulée.
 - Détection de la carte audio et de son routage, préparation multipiste REAPER.
 - Adaptation du coach et des retours téléphone aux 32 canaux / 16 bus.
 - Validation physique de chaque trajet, avant utilisation live.

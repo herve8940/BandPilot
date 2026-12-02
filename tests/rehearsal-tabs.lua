@@ -48,7 +48,16 @@ r.SetMediaTrackInfo_Value=function(tr,k,v) tr.values[k]=v;return true end
 r.GetParentTrack=function() return nil end
 r.CountTrackMediaItems=function(tr) return #tr.items end
 r.GetTrackMediaItem=function(tr,i) return tr.items[i+1] end
-r.GetMediaItemInfo_Value=function(it,k) return k=="D_POSITION" and it.start or it.length end
+r.GetMediaItemInfo_Value=function(it,k)
+ if k=="B_MUTE" then return it.mute and 1 or 0 end
+ return k=="D_POSITION" and it.start or it.length
+end
+r.GetActiveTake=function(it) return it.take end
+r.GetMediaItemTake_Source=function(take) return take.source end
+r.GetMediaSourceLength=function(source) return source.length end
+r.GetMediaSourceFileName=function(source) return source.file end
+r.TakeIsMIDI=function(take) return take.midi==true end
+r.file_exists=function(file) return file=="guide.wav" end
 r.CountProjectMarkers=function(p) return #p.marks end
 r.EnumProjectMarkers3=function(p,i) local m=p.marks[i+1];return 1,false,m[2],0,m[3],m[1] end
 r.AddProjectMarker2=function(p,_,at,_,name) local id=#p.marks+1;p.marks[id]={id,at,name};p.dirty=true;return id end
@@ -97,6 +106,34 @@ end
 local list=H.rehearsal_state({}).tabs
 assert(#list==3 and list[1].id~=list[2].id)
 assert(list[1].title=="Identical" and list[2].title=="Identical" and list[3].title=="Other")
+-- The read-only preflight visits every project without focusing an inactive tab.
+local function guide(name,file,midi)
+ local tr=track(name,nil,{{start=0,length=5,take={source={length=5,file=file},midi=midi}}})
+ tr.values.D_VOL=1
+ return tr
+end
+local click,announcement=guide(" MétrOnome ", "guide.wav"),guide("Annonce de départ","guide.wav")
+local fake=guide("Cues guitar","guide.wav")
+local muted=guide("Section Cues","guide.wav");muted.values.B_MUTE=1
+local missing=guide("Click","deleted.wav")
+local oldPath=three.path;three.path=""
+one.tracks[#one.tracks+1]=click
+one.tracks[#one.tracks+1]=announcement
+two.tracks[#two.tracks+1]=fake
+two.tracks[#two.tracks+1]=muted
+two.tracks[#two.tracks+1]=missing
+three.tracks[#three.tracks+1]=guide("Click","",true)
+local preflight=H.rehearsal_preflight().tabs
+assert(#preflight==3 and preflight[1].click and preflight[1].announcements)
+assert(not preflight[2].click and not preflight[2].announcements)
+assert(preflight[3].click and not preflight[3].saved and not preflight[3].announcements)
+assert(preflight[1].id~=preflight[2].id and focused==one and not two.dirty)
+local guideList=H.rehearsal_state({project=preflight[1].id}).project.guides
+assert(#guideList==2 and guideList[2].name=="Annonce de départ")
+table.remove(one.tracks);table.remove(one.tracks)
+table.remove(two.tracks);table.remove(two.tracks);table.remove(two.tracks)
+table.remove(three.tracks);three.path=oldPath
+
 local a,b,c=list[1].id,list[2].id,list[3].id
 command(b,"select")
 assert(focused==two)

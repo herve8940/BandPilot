@@ -1,3 +1,4 @@
+import {X32_ASSIGN_SOURCES,X32_MATRIX_SOURCES,X32_MATRIX_SEND} from '../shared/x32-routing.js';
 import {SCENE_SCHEMA} from './scene-schema.js';
 export type Value=number|string;
 export type Parameter={address:string;kind:string;type:'i'|'f'|'s';min?:number;max?:number;options?:string[];sensitive:boolean};
@@ -18,6 +19,15 @@ for(let n=7;n<=16;n++)for(const [a,p] of Object.entries(PARAMETERS))if(a.startsW
 for(let ch=1;ch<=32;ch++)for(let bus=7;bus<=16;bus++)for(const leaf of ['level','on','pan']){const base=PARAMETERS[`/ch/01/mix/01/${leaf}`];if(base){const address=`/ch/${String(ch).padStart(2,'0')}/mix/${String(bus).padStart(2,'0')}/${leaf}`;PARAMETERS[address]={...base,address};}}
 for(let n=5;n<=8;n++)for(const [a,p] of Object.entries(PARAMETERS))if(a.startsWith('/dca/1/')){const address=a.replace('/dca/1/',`/dca/${n}/`);PARAMETERS[address]={...p,address};}
 for(const prefix of [...Array.from({length:6},(_,i)=>`/mtx/${String(i+1).padStart(2,'0')}`),'/main/m'])for(const leaf of ['fader','on']){const base=PARAMETERS[`/lr/mix/${leaf}`]!;const address=`${prefix}/mix/${leaf}`;PARAMETERS[address]={...base,address};}
+for(const prefix of X32_ASSIGN_SOURCES)for(const leaf of ['mono','mlevel']){
+ const address=`${prefix}/mix/${leaf}`;
+ PARAMETERS[address]={...PARAMETERS[leaf==='mono'?'/ch/01/mix/lr':'/ch/01/mix/01/level']!,address,sensitive:true};
+}
+// Keep matrix sends out of the X-Air address set, even where numbers coincide.
+for(const prefix of X32_MATRIX_SOURCES)for(let matrix=1;matrix<=6;matrix++)for(const leaf of ['on','level']){
+ const address=`${prefix}/mix/0${matrix}/${leaf}`;
+ PARAMETERS[address]={...PARAMETERS[leaf==='on'?'/ch/01/mix/lr':'/ch/01/mix/01/level']!,address,sensitive:true};
+}
 /**
  * The XR18 quantizes every float to a fixed number of steps (as X-AIR Edit does):
  * faders 1024, send levels 161, pan 101, EQ frequency 201, HPF 101, Q 72, times 101…
@@ -73,6 +83,7 @@ export function fromWire(address:string,value:Value):Value {
 }
 export function defaultWire(p:Parameter):Value {
  if(p.type==='s')return '';
+ if(X32_MATRIX_SEND.test(p.address))return 0;
  if(/\/(?:fader|level)$/.test(p.address))return 0;
  if(p.kind==='OnOffC')return p.address.endsWith('/on')?1:0;
  if(p.kind==='PanC'||p.kind==='EqQC'||p.kind==='LinC')return .5;

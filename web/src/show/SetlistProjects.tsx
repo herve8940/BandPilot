@@ -25,7 +25,7 @@ export function SetlistProjects({remaining,onAdded}:{remaining:number;onAdded:(i
  return <section className="concert-import" aria-label={tx('Projets ouverts dans Répéter')}>
   <div><h3>{tx('Projets ouverts dans Répéter')}</h3>{state&&state.tabs.length>1&&<button type="button" disabled={busy} onClick={()=>setSelected(selected.length===state.tabs.length?[]:state.tabs.map(tab=>tab.id))}>{tx(selected.length===state.tabs.length?'Tout désélectionner':'Tout sélectionner')}</button>}<button type="button" disabled={busy} onClick={()=>void refresh()}>{tx('Actualiser')}</button></div>
   {state?.tabs.length?<fieldset disabled={busy}><legend>{tx('Choisis les morceaux à ajouter.')}</legend>
-   {state.tabs.map(t=><label key={t.id}><input type="checkbox" checked={selected.includes(t.id)} onChange={e=>setSelected(ids=>e.target.checked?[...ids,t.id]:ids.filter(id=>id!==t.id))}/><span>{t.number} · {t.title||tx('Sans titre')}</span></label>)}
+   {state.tabs.map(t=><label key={t.id}><input type="checkbox" checked={selected.includes(t.id)} onChange={e=>setSelected(ids=>e.target.checked?[...ids,t.id]:ids.filter(id=>id!==t.id))}/><span>{t.number} · {t.title||tx('Sans titre')}{t.projectFolder?' · '+t.projectFolder:''}</span></label>)}
    <button type="button" disabled={!selected.length||selected.length>remaining} onClick={()=>void add()}>{tx('Ajouter à la setlist')}{selected.length>0?' ('+selected.length+')':''}</button></fieldset>:
    <p>{tx(state?'Ouvre les projets dans REAPER, puis actualise la liste.':'Lecture des projets…')}</p>}
   {selected.length>remaining&&<p role="status">{tx('La setlist accepte jusqu’à 100 morceaux.')}</p>}

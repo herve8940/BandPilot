@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {MARK_ID,PROJECT_ID,TAKE_ID,TRACK_ID,type ConfiguredInput,type RehearsalAction,type RehearsalCommand,type RehearsalStatus} from '../shared/rehearsal-desk.js';
+import {MARK_ID,PROJECT_ID,TAKE_ID,TRACK_ID,type ConfiguredInput,type RehearsalAction,type RehearsalCommand,type RehearsalStatus,type RehearsalPreflight,type RehearsalPreflightTab} from '../shared/rehearsal-desk.js';
 import type {ReaperBridge} from './reaper-bridge.js';
 
 import {SheetLibrary} from './bandstudio-sheet.js';
@@ -37,13 +37,15 @@ export function rehearsalCommand(input:Record<string,unknown>):RehearsalCommand{
  return {...input,...(typeof input.name==='string'?{name:input.name.trim()||(action==='marker'?'À revoir':undefined)}:{})} as RehearsalCommand;
 }
 
-type Bridge=Pick<ReaperBridge,'alive'|'supportsRehearsal'|'call'>;
+type Bridge=Pick<ReaperBridge,'alive'|'supportsRehearsal'|'call'>&Partial<Pick<ReaperBridge,'supportsPreflight'>>;
+type RawPreflightTab=Omit<RehearsalPreflightTab,'lyrics'>&{path:string};
 export class RehearsalDesk {
  private pending=false;
  private sheets=new SheetLibrary();
  private clock?:{at:number;read:Promise<SheetClock>};
+ sheetBridgeStatus(){return this.bridge.alive()&&this.bridge.supportsRehearsal();}
  async sheet(known:string|null,preview:boolean,isApproved:(revision:string)=>boolean):Promise<SheetFrame|null>{
-  if(!this.bridge.alive()||!this.bridge.supportsRehearsal())return null;
+  if(!this.sheetBridgeStatus())return null;
   if(!this.clock||Date.now()-this.clock.at>75)this.clock={at:Date.now(),read:this.bridge.call<SheetClock>('rehearsal_sheet_clock')};
   const {path,...frame}=await this.clock.read;
   if(!frame.project)return null;
@@ -55,6 +57,24 @@ export class RehearsalDesk {
    ...(revision===known?{}:{sheet:useSource?data.source:data.sheet})};
  }
  constructor(private bridge:Bridge,private blocked:()=>boolean,readonly configuredInputs:()=>Promise<ConfiguredInput[]>=async()=>[]){}
+ async preflight(isApproved:(revision:string)=>boolean=()=>false):Promise<RehearsalPreflight>{
+  if(!this.bridge.alive())return {bridge:'offline',tabs:[]};
+  if(!this.bridge.supportsRehearsal()||!this.bridge.supportsPreflight?.())return {bridge:'update',tabs:[]};
+  const scan=await this.bridge.call<{tabs:RawPreflightTab[]}>('rehearsal_preflight');
+  const tabs:RehearsalPreflightTab[]=[];
+  // Bound filesystem pressure for large sessions and return only display data.
+  for(const {id,title,number,saved,click,announcements,path} of scan.tabs){
+   let lyrics:RehearsalPreflightTab['lyrics']='unsaved';
+   if(saved){
+    try{
+     const data=await this.sheets.read(path);
+     lyrics=data.sheet.lyrics.length?'ready':data.source?.lyrics.length?(isApproved(data.revision)?'ready':'source'):'missing';
+    }catch{lyrics='unavailable';}
+   }
+   tabs.push({id,title,number,saved,click,announcements,lyrics});
+  }
+  return {bridge:'ready',tabs};
+ }
  async state(project?:string,detail=false,known?:string,files=false):Promise<RehearsalStatus>{
   if(project&&!PROJECT_ID.test(project))throw Error(invalid);
   if(!this.bridge.alive())return {bridge:'offline',tabs:[],transport:'idle'};
@@ -62,7 +82,11 @@ export class RehearsalDesk {
   const result=await this.bridge.call<Omit<RehearsalStatus,'bridge'>>('rehearsal_state',{...(known&&known.length<180?{known}:{}),...(project?{project}:{}),...(detail?{detail:true}:{}),...(files?{files:true}:{})});
   if(files)result.tabs=result.tabs.map(tab=>{
    const {filePath,...safe}=tab as typeof tab & {filePath?:string};
-   return filePath?{...safe,fileKey:createHash('sha256').update(filePath).digest('hex')}:safe;
+   if(!filePath)return safe;
+   // This listing is desktop/admin only. Return a label, never the full local path.
+   const segments=filePath.split(/[\\/]+/).filter(Boolean);
+   const projectFolder=segments.at(-2);
+   return {...safe,fileKey:createHash('sha256').update(filePath).digest('hex'),...(projectFolder&&!/^[a-z]:$/i.test(projectFolder)&&{projectFolder})};
   });
   return {...result,bridge:'ready'};
  }
