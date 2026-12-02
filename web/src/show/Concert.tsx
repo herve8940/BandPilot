@@ -42,7 +42,8 @@ export function Concert({entries,onSetlist,onSheet}:{entries:Entry[];onSetlist:(
   <div className="sh-head"><ListMusic size={18}/><b>{tx('Setlist active')}</b><div className="xs2-spacer"/>
    {song&&<button type="button" className="xs2-btn" disabled={locked} onClick={onSetlist}>{tx('Ouvrir la setlist')}</button>}{stand.button}</div>
   <ConcertCheckPanel entries={entries} hidden={isAndroid||stand.active}/>
-  {!song?<div className="xs2-card concert-empty"><ListMusic size={30}/><h2>{tx('Prépare ta setlist')}</h2><p>{tx('Dans Setlist, ajoute les morceaux ouverts dans Répéter et choisis leur ordre de passage.')}</p>
+  {isAndroid&&<p className="xs2-msg">{tx('Sur Android, le concert suit la setlist et les fiches PDF sans piloter le son. REAPER et l’Atelier du son nécessitent BandPilot sur ordinateur.')}</p>}
+  {!song?<div className="xs2-card concert-empty"><ListMusic size={30}/><h2>{tx('Prépare ta setlist')}</h2><p>{tx(isAndroid?'Dans Répertoire, ajoute manuellement tes morceaux à la setlist, choisis leur ordre et joins les fiches PDF si besoin.':'Dans Setlist, ajoute les morceaux ouverts dans Répéter et choisis leur ordre de passage.')}</p>
    <button type="button" className="xs2-btn primary" onClick={onSetlist}>{tx('Ouvrir la setlist')}</button></div>:
    <div className="sh-show concert-desk"><main>
     <div className="xs2-card sh-now"><div className="concert-cue" aria-live="polite" aria-atomic="true"><div>
