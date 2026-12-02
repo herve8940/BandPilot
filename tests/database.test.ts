@@ -67,14 +67,16 @@ test('PDF imports keep the previous attachment on malformed input and return the
 
 test('the setlist keeps its chosen order, duplicate encores and existing sheets when importing open rehearsal projects',()=>{
  const db=new StudioDatabase(':memory:');
- const tab=(id:string,title:string,number:number,fileKey?:string)=>({id,title,number,fileKey,saved:true,current:false});
+ const tab=(id:string,title:string,number:number,fileKey?:string,projectFolder?:string)=>({id,title,number,fileKey,projectFolder,saved:true,current:false});
  try{
   const known=db.addSong({title:'Ballade',artist:'Groupe',bpm:84});
   db.saveSongPdf(known.id,Buffer.from('fixture'));
-  const tabs=[tab('t1','Ballade',1,'a'),tab('t2','Final',2,'b'),tab('t3','Final',3,'c')];
+  const tabs=[tab('t1','Ballade',1,'a'),tab('t2','Final',2,'b','Live'),tab('t3','Final',3,'c','Démo')];
   const [final,ballade,other]=db.importOpenProjects(['t2','t1','t3'],tabs);
   assert.equal(ballade,known.id);assert.notEqual(final,other);
   assert.equal(db.listSongs().find(s=>s.id===final)?.bpm,null);
+  assert.equal(db.listSongs().find(s=>s.id===final)?.projectFolder,'Live');
+  assert.equal(db.listSongs().find(s=>s.id===other)?.projectFolder,'Démo');
   const order=[other!,ballade!,final!,ballade!];db.addSetlist({name:'Live',songIds:order});
   assert.deepEqual(db.importOpenProjects(['new'],[tab('new','Ballade',3,'a')]),[ballade]);
   assert.ok(db.listSongs().find(s=>s.projectId==='new'&&s.hasPdf&&s.bpm===84));

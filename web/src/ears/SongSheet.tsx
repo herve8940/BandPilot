@@ -17,10 +17,10 @@ function upcoming(cues:SheetCue[],position:number,count:number,frame:SheetFrame|
  }
  return {current:current>=0,rows};
 }
-export function SongSheet({token,manager,visible,awake,keepAwake}:{token:string;manager:boolean;visible:boolean;awake:boolean;keepAwake:()=>Promise<void>}){
+export function SongSheet({token,connected,manager,visible,awake,keepAwake}:{token:string;connected:boolean;manager:boolean;visible:boolean;awake:boolean;keepAwake:()=>Promise<void>}){
  const key='bp-sheet-mode-'+token;
  const [mode,setMode]=useState<Mode>(()=>{try{const m=localStorage.getItem(key);return m&&Object.hasOwn(modes,m)?m as Mode:'both';}catch{return 'both';}});
- const [frame,setFrame]=useState<(SheetFrame&{anchor:number})|null>(null),[error,setError]=useState(false),[preview,setPreview]=useState('');
+ const [frame,setFrame]=useState<(SheetFrame&{anchor:number})|null>(null),[issue,setIssue]=useState<'network'|'sheet'|'reaper'|null>(null),[preview,setPreview]=useState('');
  const [confirming,setConfirming]=useState(false);
  const panel=useRef<HTMLElement>(null);
  const [expanded,setExpanded]=useState(false);
@@ -41,17 +41,20 @@ export function SongSheet({token,manager,visible,awake,keepAwake}:{token:string;
  }
  const endpoint='/ears-api/'+encodeURIComponent(token)+'/sheet';
  useEffect(()=>{
+  if(!connected){setFrame(null);setIssue(null);return;}
   const abort=new AbortController();
   let previous:SheetFrame|null=null,timer:ReturnType<typeof setTimeout>,reading=false;
   const poll=async()=>{
    if(abort.signal.aborted||document.hidden||reading)return;
    reading=true;
+   let reachedBandPilot=false;
    try{
     const query=new URLSearchParams();
     if(previous)query.set('known',previous.revision);
     if(manager&&preview)query.set('preview','1');
     const requested=performance.now();
     const response=await fetch(endpoint+'?'+query,{signal:abort.signal});
+    reachedBandPilot=true;
     if(!response.ok)throw Error();
     const next:SheetFrame|null=await response.json();
     if(abort.signal.aborted)return;
@@ -60,22 +63,22 @@ export function SongSheet({token,manager,visible,awake,keepAwake}:{token:string;
     const arrived=performance.now();
     const flight=next?Math.max(0,arrived-requested-(next.serverMs??0))/2:0;
     const age=next?Math.max(0,(next.sentAt??next.sampledAt)-next.sampledAt)+flight:0;
-    previous=next;setFrame(next&&{...next,anchor:arrived-age});setError(false);
-   }catch{if(!abort.signal.aborted){previous=null;setFrame(null);setError(true);}}
+    previous=next;setFrame(next&&{...next,anchor:arrived-age});setIssue(response.headers.get('X-BandPilot-REAPER')==='unavailable'?'reaper':null);
+   }catch{if(!abort.signal.aborted){previous=null;setFrame(null);setIssue(reachedBandPilot?'sheet':'network');}}
    finally{reading=false;if(!abort.signal.aborted)timer=setTimeout(poll,previous?.playing?110:260);}
   };
   const wake=()=>{clearTimeout(timer);void poll();};
   void poll();document.addEventListener('visibilitychange',wake);
   return()=>{abort.abort();clearTimeout(timer);document.removeEventListener('visibilitychange',wake);};
- },[endpoint,manager,preview]);
+ },[endpoint,connected,manager,preview]);
  async function approve(reset=false){
-  if(!frame||(!frame.preview&&!reset)||confirming)return;
+  if(!connected||!frame||(!frame.preview&&!reset)||confirming)return;
   setConfirming(true);
   try{
    const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({project:frame.project,revision:frame.revision,reset})});
    if(!r.ok)throw Error();
    setPreview('');
-  }catch{setError(true);}finally{setConfirming(false);}
+  }catch{setIssue('sheet');}finally{setConfirming(false);}
  }
  const boundaries=useMemo(()=>[...(frame?.sheet?.chords??[]),...(frame?.sheet?.lyrics??[])]
   .flatMap(c=>[c.start,c.end]).sort((a,b)=>a-b),[frame?.sheet]);
@@ -96,7 +99,8 @@ export function SongSheet({token,manager,visible,awake,keepAwake}:{token:string;
  const position=frame?sheetPosition(frame,performance.now()-frame.anchor):0;
  const chords=upcoming(frame?.sheet?.chords??[],position,5,frame);
  const lyrics=upcoming(frame?.sheet?.lyrics??[],position,2,frame);
- const cue=frame?.playing?frame.cue:undefined;
+ const cue=connected&&frame?.playing?frame.cue:undefined;
+ const status=!connected||issue==='network'?'Reconnexion au Wi-Fi…':issue==='reaper'?'REAPER indisponible sur l’ordinateur du groupe.':issue==='sheet'?'Impossible de lire la fiche dans BandPilot.':null;
  const showCue=cue&&position>=cue.twoAt&&position<cue.at;
  const notice=showCue?<aside className="ea-section-cue" role="status">
   {cue.repeatSection?<RotateCcw aria-hidden="true"/>:<ArrowRight aria-hidden="true"/>}
@@ -112,8 +116,8 @@ export function SongSheet({token,manager,visible,awake,keepAwake}:{token:string;
   <div className="sh-seg ea-sheet-modes" role="group" aria-label={tx('Affichage')}>
    {(Object.keys(modes) as Mode[]).map(k=><button type="button" key={k} aria-pressed={mode===k} className={mode===k?'on':''} onClick={()=>{setMode(k);try{localStorage.setItem(key,k);}catch{/* session only */}}}>{tx(modes[k])}</button>)}
   </div>
-  {error&&<p role="status">{tx('Connexion à REAPER…')}</p>}
-  {frame?<><header><h2>{frame.title}</h2></header>
+  {status&&<p className="ea-banner" role="status">{tx(status)}</p>}
+  {connected&&frame?<><header><h2>{frame.title}</h2></header>
    <div className="ea-score-location">{notice??<div className="ea-current-section"><small>{tx(frame.loop?'En boucle':'Section en cours')}</small><strong>{frame.section||'—'}</strong></div>}</div>
    {mode!=='lyrics'&&<section className="ea-profiles ea-score-chords"><header className="ea-chord-meta"><h3>{tx('Accords')}</h3>
     <span>{[frame.sheet?.key&&tx('Tonalité')+' '+frame.sheet.key,frame.sheet?.capo!==undefined&&(frame.sheet.capo===0?tx('Sans capo'):tx('Capo')+' '+frame.sheet.capo)].filter(Boolean).join(' · ')}</span></header>
@@ -128,6 +132,6 @@ export function SongSheet({token,manager,visible,awake,keepAwake}:{token:string;
    {manager&&frame.canPreview&&<div className="ea-profiles">{frame.preview?
     <><small>{tx('Vérifie le calage avant de partager cette fiche avec le groupe.')}</small><button disabled={confirming} onClick={()=>void approve()}>{tx('Valider le calage')}</button><button onClick={()=>setPreview('')}>{tx('Annuler')}</button></>:
     <button onClick={()=>setPreview(frame.project)}>{tx('Vérifier la fiche source BandStudio')}</button>}</div>}
-  </>:!error&&<p>{tx('En attente du morceau dans REAPER.')}</p>}
+  </>:!status&&<p>{tx('En attente du morceau dans REAPER.')}</p>}
  </section>;
 }

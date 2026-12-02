@@ -192,6 +192,7 @@ export class EarsShare {
    ws.send(JSON.stringify({type:'rehearsal-role',enabled:c.share.id===id}));
   }
  }
+ sheetSourceApproved(key:string){return !!this.db.prepare('SELECT 1 FROM ear_sheet_sources WHERE revision=?').get(key);}
  /** New link; the old QR code stops working immediately (lost phone, musician left). */
  regenerate(id:string){
   const old=this.list().find(s=>s.id===id);if(!old)throw Error('Musicien introuvable');
@@ -294,6 +295,11 @@ export class EarsShare {
   if(approve&&(!manager()||req.headers['content-type']?.split(';')[0]!=='application/json')){send(403,{});return;}
   const body=approve?await readBody(req):null;
   const preview=manager()&&url.searchParams.get('preview')==='1';
+  const bridge=desk.sheetBridgeStatus();
+  if(!approve&&!bridge){
+   res.setHeader('X-BandPilot-REAPER','unavailable');
+   send(200,null);return;
+  }
   const frame=await desk.sheet(url.searchParams.get('known'),preview||approve,key=>!!this.db.prepare('SELECT 1 FROM ear_sheet_sources WHERE revision=?').get(key));
   if(this.shares.get(token)?.id!==share.id||((approve||preview)&&!manager())){send(403,{});return;}
   if(approve){
@@ -462,6 +468,7 @@ export class EarsShare {
   let m:{type?:unknown;address?:unknown;value?:unknown;id?:unknown;revision?:unknown};try{m=JSON.parse(raw.toString('utf8'));}catch{return;}
 
   const reply=(data:unknown)=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(data));};
+  if(m.type==='ping'){reply({type:'pong'});return;}
   try{
    if(c.share.bus>this.xr.model().monitorOutputs||this.xr.model().family!=='xair')throw Error('Retour indisponible sur cette console');
    if(m.type==='group-volume'){

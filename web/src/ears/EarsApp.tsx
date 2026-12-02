@@ -37,31 +37,37 @@ function useEars() {
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   useEffect(() => {
-    let stop = false, retry: ReturnType<typeof setTimeout> | undefined, delay = 800;
+    let stop = false, retry: ReturnType<typeof setTimeout> | undefined, delay = 800, lastMessage = Date.now();
     const resetEdits = () => {
       for (const timer of timers.current.values()) clearTimeout(timer);
       timers.current.clear();
       pending.current.clear();
       touched.current.clear();
     };
+    const clearConnection = () => {
+      const socket = ws.current;
+      ws.current = null;
+      socket?.close();
+      resetEdits();
+      setMeters({levels:[], bus:-128, at:0});
+      setControl(false);
+    };
     const connect = () => {
-      if (stop || ws.current) return;
+      if (stop || ws.current || navigator.onLine === false) return;
       clearTimeout(retry);
-      setConn("connecting");
+      lastMessage = Date.now();
       const socket = new WebSocket(`${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/ears-ws?token=${encodeURIComponent(token)}`);
       ws.current = socket;
       socket.onclose = e => {
         if (stop || ws.current !== socket) return;
-        ws.current = null;
-        resetEdits();
-        setMeters({levels:[], bus:-128, at:0});
-        setControl(false);
+        clearConnection();
         if (e.code === 4001) { stop = true; setConn("revoked"); return; }
         setConn("offline");
         retry = setTimeout(connect, delay); delay = Math.min(delay * 1.6, 8000);
       };
       socket.onmessage = ev => {
         if (stop || ws.current !== socket) return;
+        lastMessage = Date.now();
         const m = JSON.parse(ev.data);
         if (m.type === "snapshot") {
           if (!m.control) resetEdits();
@@ -91,13 +97,33 @@ function useEars() {
         else if (m.type === "error") { setToast(m.error); touched.current.delete(m.address); }
       };
     };
-    // Reconnect quickly when the phone comes back from sleep.
-    const wake = () => { if (document.visibilityState === "visible") connect(); };
+    const lost = () => {
+      if (stop) return;
+      clearTimeout(retry);
+      clearConnection();
+      setConn("offline");
+    };
+    const wake = () => {
+      if (stop || document.visibilityState !== "visible") return;
+      const socket = ws.current;
+      if (socket && Date.now() - lastMessage >= 8000) lost();
+      connect();
+    };
+    // A phone can keep Internet over cellular while losing the LAN WebSocket.
+    const heartbeat = setInterval(() => {
+      if (stop || document.hidden || !ws.current) return;
+      wake();
+      if (ws.current?.readyState === WebSocket.OPEN) ws.current.send('{"type":"ping"}');
+    }, 2500);
     document.addEventListener("visibilitychange", wake);
-    connect();
+    window.addEventListener("online", wake);
+    window.addEventListener("offline", lost);
+    if (navigator.onLine === false) lost(); else connect();
     return () => {
-      stop = true; clearTimeout(retry); resetEdits();
+      stop = true; clearTimeout(retry); clearInterval(heartbeat); resetEdits();
       document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("online", wake);
+      window.removeEventListener("offline", lost);
       ws.current?.close(); ws.current = null;
     };
   }, []);
@@ -201,7 +227,7 @@ export function EarsApp() {
   const list=allSources.filter(s=>showAll||s.name||num(s.level)>.01);
 
   if (conn === "revoked") return <main className="ea ea-center"><div className="ea-card"><LanguageSelect/><h1>{tx("Lien expiré")}</h1><p>{tx("Ce QR code a été remplacé. Demande le nouveau à la personne qui gère la console.")}</p></div></main>;
-  if (!share) return <main className="ea ea-center"><LanguageSelect/><div className="ea-loader" /><p>{tx(conn === "offline" ? "Connexion à la console…" : "Chargement de ton retour…")}</p></main>;
+  if (!share) return <main className="ea ea-center"><LanguageSelect/><div className="ea-loader" /><p role="status">{tx(conn === "offline" ? "Reconnexion au Wi-Fi…" : "Chargement de ton retour…")}</p></main>;
 
   function renderSource(s:typeof allSources[number]) {
         const color = stripColor(num(`${s.prefix}/config/color`)), level = num(s.level), muted = num(`${s.prefix}/mix/on`, 1) === 0;
@@ -221,16 +247,16 @@ export function EarsApp() {
     {!rehearsing&&<LanguageSelect/>}
     <header className="ea-head">
       <div><p className="ea-eyebrow">{rehearsing?tx("Gestionnaire de la répétition"):<>{tx("Mon retour · ")}{busName}{share.stereo?` · ${tx('Stéréo')} ${bus}–${bus+1}`:''}</>}</p><h1>{share.name}</h1></div>
-      <span className={`ea-conn ${conn}`}>{tx(conn === "online" ? "En direct" : "Reconnexion…")}</span>
+      <span role={view==='sheet'?undefined:"status"} className={`ea-conn ${conn}`}>{tx(conn === "online" ? "En direct" : "Reconnexion au Wi-Fi…")}</span>
     </header>
     <nav className="sh-seg ea-page-switch" aria-label={tx('Navigation du musicien')}>
       <button type="button" className={view==='monitor'?'on':''} aria-pressed={view==='monitor'} onClick={()=>setView('monitor')}>{tx('Mon retour')}</button>
       <button type="button" className={view==='sheet'?'on':''} aria-pressed={view==='sheet'} onClick={()=>{void screen.acquire();setView('sheet');}}>{tx('Mon morceau')}</button>
       {manager&&<button type="button" className={rehearsing?'on':''} aria-pressed={rehearsing} onClick={()=>setView('rehearse')}>{tx('Répéter')}</button>}
     </nav>
-    <SongSheet token={token} manager={manager} visible={view==='sheet'} awake={screen.awake} keepAwake={screen.acquire}/>
+    <SongSheet token={token} connected={conn==="online"} manager={manager} visible={view==='sheet'} awake={screen.awake} keepAwake={screen.acquire}/>
     <div className="ea-monitor-page" hidden={view!=='monitor'}>
-    {!control && <p className="ea-banner">{tx("Lecture seule : le contrôle n’est pas activé sur l’ordinateur de la console.")}</p>}
+    {conn === "online" && !control && <p className="ea-banner">{tx("Lecture seule : le contrôle n’est pas activé sur l’ordinateur de la console.")}</p>}
 
     <MonitorGroups token={token} groups={groups} sources={allSources.map(s=>({prefix:s.prefix,name:s.name||tx(s.label)}))}
       online={conn==='online'} canMove={canMove} move={moveGroup} notify={setToast}
@@ -275,14 +301,14 @@ export function EarsApp() {
 
     <section className="ea-profiles">
       <h2>{tx("Mes réglages enregistrés")}</h2>
-      <form onSubmit={e => { e.preventDefault(); if (profileName.trim()) void call("", "POST", { name: profileName.trim() }).then(d => { if (d) { setProfileName(""); setToast("Réglage enregistré"); } }); }}>
+      <form onSubmit={e => { e.preventDefault(); if (conn === "online" && profileName.trim()) void call("", "POST", { name: profileName.trim() }).then(d => { if (d) { setProfileName(""); setToast("Réglage enregistré"); } }); }}>
         <input value={profileName} maxLength={40} onChange={e => setProfileName(e.target.value)} placeholder={tx("Nom (ex. Concert, Répète)")} aria-label={tx("Nom du réglage")} />
-        <button type="submit" disabled={busy || !profileName.trim()}>{tx("Enregistrer")}</button>
+        <button type="submit" disabled={conn !== "online" || busy || !profileName.trim()}>{tx("Enregistrer")}</button>
       </form>
       <ul>{profiles.map(p => <li key={p.id}>
         <span><b>{p.name}</b><small>{tx(new Date(p.updatedAt).toLocaleString(getLocale(), { dateStyle: "short", timeStyle: "short" }))}</small></span>
         <button type="button" disabled={busy || !canMove} onClick={() => void call(`/${p.id}/recall`, "POST").then(d => { if (d) setToast(`« ${p.name} » rappelé`); })}>{tx("Rappeler")}</button>
-        <button type="button" className="ghost" disabled={busy} aria-label={tx(`Supprimer ${p.name}`)} onClick={() => { if (confirm(tx(`Supprimer « ${p.name} » ?`))) void call(`/${p.id}`, "DELETE"); }}>{tx("×")}</button>
+        <button type="button" className="ghost" disabled={conn !== "online" || busy} aria-label={tx(`Supprimer ${p.name}`)} onClick={() => { if (confirm(tx(`Supprimer « ${p.name} » ?`))) void call(`/${p.id}`, "DELETE"); }}>{tx("×")}</button>
       </li>)}</ul>
       {!profiles.length && <p className="ea-empty">{tx("Enregistre ton mix pour le retrouver au prochain concert.")}</p>}
     </section>
@@ -298,7 +324,7 @@ export function EarsApp() {
       <MeterBar db={freshMeters ? meters.bus : -128} peak={peakAt(meters.levels.length)}/>{share.stereo&&<MeterBar db={freshMeters ? meters.busRight??-128 : -128} peak={peakAt(meters.levels.length+1)}/>}
     </section>
     </div>
-    {manager&&<div hidden={!rehearsing}><RehearsalDesk token={token} visible={rehearsing}/></div>}
+    {manager&&conn==="online"&&<div hidden={!rehearsing}><RehearsalDesk token={token} visible={rehearsing}/></div>}
     <ContrastSwitch/>{rehearsing&&<LanguageSelect/>}
     {toast && <div className="ea-toast" role="status">{tx(toast)}</div>}
   </main>;

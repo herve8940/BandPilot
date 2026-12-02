@@ -8,7 +8,7 @@ import '../expert/expert.css';
 import './show.css';
 import './concert.css';
 
-export type ConcertSong={id:string;title:string;artist:string;bpm:number|null;hasPdf?:boolean;projectId?:string;fileKey?:string};
+export type ConcertSong={id:string;title:string;artist:string;bpm:number|null;hasPdf?:boolean;projectId?:string;fileKey?:string;projectFolder?:string};
 type Entry={song:ConcertSong;index:number};
 type Cursor={order:string;id:string;occurrence:number;phase:'ready'|'live'|'done'};
 const storageKey='bandpilot-concert-cursor';

@@ -23,7 +23,7 @@ export function BridgeInstall({ act, show }: { act: (p: string, d?: unknown) => 
     <button type="button" className="xs2-btn primary" onClick={() => { if (confirm(tx("Ajouter le pont BandPilot au démarrage de Reaper ?"))) void act("/api/show/install", { confirm: true }).then(r => { if (r) setDone(true); }); }}>{tx("Installer le pont")}</button>
     {done && <p role="status">{tx("Installé. Redémarre Reaper.")}</p>}</div>;
 }
-export function Rehearse({onExpert,onSetlist,requestedSong=""}:{onSetlist?:()=>void;requestedSong?:string;onExpert?:(channel:number)=>void}){
+export function Rehearse({onExpert,onSetlist,requestedSong="",requestedProjectId}:{onSetlist?:()=>void;requestedSong?:string;requestedProjectId?:string;onExpert?:(channel:number)=>void}){
  const stand=useStandView();
  const [mode,setMode]=useState<'tabs'|'band'>(()=>{if(requestedSong)return 'tabs';try{return localStorage.getItem('xr18-rehearse')==='band'?'band':'tabs';}catch{return 'tabs';}});
  const [atelier,setAtelier]=useState(()=>{if(requestedSong)return false;try{return sessionStorage.getItem('bandpilot-workshop-view')==='true';}catch{return false;}});
@@ -36,7 +36,7 @@ export function Rehearse({onExpert,onSetlist,requestedSong=""}:{onSetlist?:()=>v
    </div>
    <button type="button" className={`xs2-btn ${atelier?'primary':''}`} onClick={workshop}>{tx(atelier?'Revenir à la répétition':'Atelier du son')}</button>{mode==='tabs'&&!atelier&&onSetlist&&<button type="button" className="xs2-btn" onClick={onSetlist}>{tx('Préparer la setlist')}</button>}{stand.button}
   </div>
-  {mode==='tabs'&&!atelier?<RehearsalDesk requestedSong={requestedSong}/>:<LegacyRehearse key={mode} onExpert={onExpert} mode={mode==='band'?'band':'songs'} atelier={atelier}/>}
+  {mode==='tabs'&&!atelier?<RehearsalDesk requestedSong={requestedSong} requestedProjectId={requestedProjectId}/>:<LegacyRehearse key={mode} onExpert={onExpert} mode={mode==='band'?'band':'songs'} atelier={atelier}/>}
  </section>;
 }
 function LegacyRehearse({onExpert,mode,atelier}:{onExpert?:(channel:number)=>void;mode:'songs'|'band';atelier:boolean}){

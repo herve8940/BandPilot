@@ -207,6 +207,7 @@ const handler: http.RequestListener = async (req, res) => {
    try{
     let result:unknown;
     if(req.method==='GET'&&route==='state')result=await rehearsalDesk.state(url.searchParams.get('project')??undefined,url.searchParams.get('files')!=='1',url.searchParams.get('known')??undefined,url.searchParams.get('files')==='1');
+    else if(req.method==='GET'&&route==='preflight')result=await rehearsalDesk.preflight(key=>ears.sheetSourceApproved(key));
     else if(req.method==='POST'&&route==='import-songs'){
      const {projects}=await body(req),state=await rehearsalDesk.state(undefined,false,undefined,true);
      result={songIds:database.importOpenProjects(projects,state.tabs)};
