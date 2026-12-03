@@ -1,10 +1,10 @@
 # Installer BandPilot sur Android
 
-> **Préversion Android 3.0.4-android.1** : APK distribué séparément de la version stable de bureau.
+> **Version Android 3.0.4-android.2** : APK distribué séparément de la version de bureau.
 
-**BandPilot Android 3.0.4-android.1 est disponible en APK signé.** La tablette embarque l’interface, le moteur de console et les données : elle se connecte directement à la table par Wi-Fi, sans PC ni Docker.
+**BandPilot Android 3.0.4-android.2 est disponible en APK signé.** La tablette embarque l’interface, le moteur de console et les données : elle se connecte directement à la table par Wi-Fi, sans PC ni Docker.
 
-[Télécharger l’APK Android](https://github.com/herve8940/BandPilot/releases/download/android-v3.0.4-android.1/BandPilot-Android-3.0.4-android.1-universal.apk) · [Version et sommes de contrôle](https://github.com/herve8940/BandPilot/releases/tag/android-v3.0.4-android.1)
+[Télécharger l’APK Android](https://github.com/herve8940/BandPilot/releases/download/android-v3.0.4-android.2/BandPilot-Android-3.0.4-android.2-universal.apk) · [Version et sommes de contrôle](https://github.com/herve8940/BandPilot/releases/tag/android-v3.0.4-android.2)
 
 ## Nouveautés de 3.0.4-android.1
 

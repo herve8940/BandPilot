@@ -16,15 +16,15 @@ Ogni effetto X-Air e M-Air ha il proprio pannello. Con le manopole dello Stereo 
 
 ## Installa BandPilot
 
-| Versione desktop 3.0.4 | Download |
+| Versione desktop 3.0.5 | Download |
 | --- | --- |
-| Windows | [Windows (.exe)](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-Windows-3.0.4.exe) |
-| macOS | [Apple Silicon](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-macOS-3.0.4-arm64.dmg) · [Intel](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-macOS-3.0.4-x64.dmg) |
-| Linux | [AppImage](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-Linux-3.0.4-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-Linux-3.0.4-amd64.deb) |
+| Windows | [Windows (.exe)](https://github.com/herve8940/BandPilot/releases/download/v3.0.5/BandPilot-Windows-3.0.5.exe) |
+| macOS | [Apple Silicon](https://github.com/herve8940/BandPilot/releases/download/v3.0.5/BandPilot-macOS-3.0.5-arm64.dmg) · [Intel](https://github.com/herve8940/BandPilot/releases/download/v3.0.5/BandPilot-macOS-3.0.5-x64.dmg) |
+| Linux | [AppImage](https://github.com/herve8940/BandPilot/releases/download/v3.0.5/BandPilot-Linux-3.0.5-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/herve8940/BandPilot/releases/download/v3.0.5/BandPilot-Linux-3.0.5-amd64.deb) |
 
-[Tutti i file e le somme SHA-256](https://github.com/herve8940/BandPilot/releases/tag/v3.0.4)
+[Tutti i file e le somme SHA-256](https://github.com/herve8940/BandPilot/releases/tag/v3.0.5)
 
-**App Android autonoma.** Su tablet Android l’APK controlla il mixer senza computer. Per il proprio mix monitor sul telefono basta scansionare il codice QR condiviso dal gruppo. [Scarica l’APK · 3.0.4-android.1](https://github.com/herve8940/BandPilot/releases/download/android-v3.0.4-android.1/BandPilot-Android-3.0.4-android.1-universal.apk)
+**App Android autonoma.** Su tablet Android l’APK controlla il mixer senza computer. Per il proprio mix monitor sul telefono basta scansionare il codice QR condiviso dal gruppo. [Scarica l’APK · 3.0.4-android.2](https://github.com/herve8940/BandPilot/releases/download/android-v3.0.4-android.2/BandPilot-Android-3.0.4-android.2-universal.apk)
 
 ## Il tuo primo soundcheck
 

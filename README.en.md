@@ -16,15 +16,15 @@ Each X-Air and M-Air effect has its own front panel. On Stereo Delay, turn the k
 
 ## Install BandPilot
 
-| Desktop release 3.0.4 | Downloads |
+| Desktop release 3.0.5 | Downloads |
 | --- | --- |
-| Windows | [Windows (.exe)](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-Windows-3.0.4.exe) |
-| macOS | [Apple Silicon](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-macOS-3.0.4-arm64.dmg) · [Intel](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-macOS-3.0.4-x64.dmg) |
-| Linux | [AppImage](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-Linux-3.0.4-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/herve8940/BandPilot/releases/download/v3.0.4/BandPilot-Linux-3.0.4-amd64.deb) |
+| Windows | [Windows (.exe)](https://github.com/herve8940/BandPilot/releases/download/v3.0.5/BandPilot-Windows-3.0.5.exe) |
+| macOS | [Apple Silicon](https://github.com/herve8940/BandPilot/releases/download/v3.0.5/BandPilot-macOS-3.0.5-arm64.dmg) · [Intel](https://github.com/herve8940/BandPilot/releases/download/v3.0.5/BandPilot-macOS-3.0.5-x64.dmg) |
+| Linux | [AppImage](https://github.com/herve8940/BandPilot/releases/download/v3.0.5/BandPilot-Linux-3.0.5-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/herve8940/BandPilot/releases/download/v3.0.5/BandPilot-Linux-3.0.5-amd64.deb) |
 
-[All files and SHA-256 checksums](https://github.com/herve8940/BandPilot/releases/tag/v3.0.4)
+[All files and SHA-256 checksums](https://github.com/herve8940/BandPilot/releases/tag/v3.0.5)
 
-**Standalone Android app.** On an Android tablet, the APK controls the mixer without a computer. For a personal monitor on a phone, just scan the QR code shared by your band. [Download the APK · 3.0.4-android.1](https://github.com/herve8940/BandPilot/releases/download/android-v3.0.4-android.1/BandPilot-Android-3.0.4-android.1-universal.apk)
+**Standalone Android app.** On an Android tablet, the APK controls the mixer without a computer. For a personal monitor on a phone, just scan the QR code shared by your band. [Download the APK · 3.0.4-android.2](https://github.com/herve8940/BandPilot/releases/download/android-v3.0.4-android.2/BandPilot-Android-3.0.4-android.2-universal.apk)
 
 ## Your first soundcheck
 
